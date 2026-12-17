@@ -1,6 +1,7 @@
 using Android;
 using Android.Content;
 using Android.Hardware.Camera2;
+using Android.Hardware.Camera2.Params;
 using Android.Media;
 using Android.Views;
 using AndroidX.Core.App;
@@ -12,47 +13,42 @@ namespace GoneDotNet.HeadsUp.Services;
 [Singleton(Type = typeof(IVideoRecorder))]
 public class VideoRecorder(ILogger<VideoRecorder> logger) : BaseVideoRecorder(logger)
 {
+    static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(5);
+
     CameraDevice? cameraDevice;
     CameraCaptureSession? captureSession;
     MediaRecorder? mediaRecorder;
     CameraManager? cameraManager;
-    string? cameraId;
 
-    // Android supports video recording
     public override bool IsSupported => true;
 
-    
+
     protected override async Task StartRecordingPlatformAsync(string outputPath, bool useFrontCamera, bool captureAudio)
     {
         try
         {
-            // Check permissions
-            if (!await CheckPermissionsAsync())
-                throw new UnauthorizedAccessException("Camera and audio recording permissions are required");
+            if (!await CheckPermissionsAsync(captureAudio))
+                throw new UnauthorizedAccessException("Camera permission is required");
 
-            this.cameraManager = (CameraManager)Platform.CurrentActivity?.GetSystemService(Context.CameraService)!;
-            
-            // Find the appropriate camera
-            this.cameraId = this.GetCameraId(useFrontCamera);
-            if (string.IsNullOrEmpty(this.cameraId))
-                throw new InvalidOperationException($"No {(useFrontCamera ? "front" : "back")} camera found");
+            var activity = Platform.CurrentActivity ?? throw new InvalidOperationException("No current activity");
+            this.cameraManager = (CameraManager)activity.GetSystemService(Context.CameraService)!;
 
-            // Setup MediaRecorder - order matters: sources, output format, encoders, then prepare
-            // Use Context constructor (API 31+) as parameterless constructor is deprecated
-            if (OperatingSystem.IsAndroidVersionAtLeast(31))
-            {
-                this.mediaRecorder = new MediaRecorder(Platform.CurrentActivity!);
-            }
-            else
-            {
-#pragma warning disable CA1422 // Validate platform compatibility
-                this.mediaRecorder = new MediaRecorder();
+            var cameraId = this.GetCameraId(useFrontCamera)
+                ?? throw new InvalidOperationException($"No {(useFrontCamera ? "front" : "back")} camera found");
+
+            var characteristics = this.cameraManager.GetCameraCharacteristics(cameraId);
+            var size = ChooseVideoSize(characteristics);
+
+            // order matters: sources, output format, encoders, then prepare
+            this.mediaRecorder = OperatingSystem.IsAndroidVersionAtLeast(31)
+                ? new MediaRecorder(activity)
+#pragma warning disable CA1422
+                : new MediaRecorder();
 #pragma warning restore CA1422
-            }
 
             if (captureAudio)
                 this.mediaRecorder.SetAudioSource(AudioSource.Mic);
-            
+
             this.mediaRecorder.SetVideoSource(VideoSource.Surface);
             this.mediaRecorder.SetOutputFormat(OutputFormat.Mpeg4);
             this.mediaRecorder.SetOutputFile(outputPath);
@@ -60,35 +56,33 @@ public class VideoRecorder(ILogger<VideoRecorder> logger) : BaseVideoRecorder(lo
 
             if (captureAudio)
                 this.mediaRecorder.SetAudioEncoder(AudioEncoder.Aac);
-            
-            this.mediaRecorder.SetVideoSize(1920, 1080);
+
+            this.mediaRecorder.SetVideoSize(size.Width, size.Height);
             this.mediaRecorder.SetVideoFrameRate(30);
-            this.mediaRecorder.SetVideoEncodingBitRate(10000000);
+            this.mediaRecorder.SetVideoEncodingBitRate(size.Width >= 1920 ? 10_000_000 : 5_000_000);
+            // without this the file plays back sideways - the sensor is mounted at its own angle and the
+            // game is played in landscape
+            this.mediaRecorder.SetOrientationHint(GetRelativeRotation(characteristics, activity));
             this.mediaRecorder.Prepare();
 
-            // Open camera
-            var cameraStateCallback = new CameraStateCallback(this);
-            this.cameraManager.OpenCamera(this.cameraId, cameraStateCallback, null);
+            var surface = this.mediaRecorder.Surface ?? throw new InvalidOperationException("MediaRecorder has no input surface");
 
-            // Wait for camera to open (simplified - in production you'd want proper async handling)
-            await Task.Delay(1000);
+            var opened = new TaskCompletionSource<CameraDevice>(TaskCreationOptions.RunContinuationsAsynchronously);
+            this.cameraManager.OpenCamera(cameraId, new CameraStateCallback(this, opened), null);
+            this.cameraDevice = await opened.Task.WaitAsync(OpenTimeout);
 
-            if (this.cameraDevice == null)
-                throw new InvalidOperationException("Failed to open camera");
+            var configured = new TaskCompletionSource<CameraCaptureSession>(TaskCreationOptions.RunContinuationsAsynchronously);
+#pragma warning disable CA1422 // the SessionConfiguration overload is API 28+, this one covers every supported version
+            this.cameraDevice.CreateCaptureSession([surface], new CaptureStateCallback(configured), null);
+#pragma warning restore CA1422
+            this.captureSession = await configured.Task.WaitAsync(OpenTimeout);
 
-            // Create capture session
-            var surfaces = new List<Surface>();
-            if (this.mediaRecorder.Surface != null)
-                surfaces.Add(this.mediaRecorder.Surface);
+            // a session does nothing until it is asked for frames - without a repeating request the
+            // recorder never receives one, writes an empty file and throws on Stop
+            var request = this.cameraDevice.CreateCaptureRequest(CameraTemplate.Record);
+            request.AddTarget(surface);
+            this.captureSession.SetRepeatingRequest(request.Build(), null, null);
 
-            var captureStateCallback = new CaptureStateCallback(this);
-            // this._cameraDevice.CreateCaptureSession(new SessionConfiguration());
-            this.cameraDevice.CreateCaptureSession(surfaces, captureStateCallback, null);
-            
-            // Wait for session to be ready
-            await Task.Delay(500);
-
-            // Start recording
             this.mediaRecorder.Start();
         }
         catch
@@ -98,74 +92,117 @@ public class VideoRecorder(ILogger<VideoRecorder> logger) : BaseVideoRecorder(lo
         }
     }
 
-    protected override string? StopRecordingPlatform()
+
+    protected override Task<string?> StopRecordingPlatform()
     {
         try
         {
+            // MediaRecorder.Stop finishes the file before it returns
+            this.captureSession?.StopRepeating();
             this.mediaRecorder?.Stop();
-            this.Cleanup();
-            return CurrentOutputPath;
+            return Task.FromResult(CurrentOutputPath);
         }
-        catch
+        finally
         {
             this.Cleanup();
-            throw;
         }
     }
 
-    
-    async Task<bool> CheckPermissionsAsync()
+
+    static async Task<bool> CheckPermissionsAsync(bool captureAudio)
     {
-        var cameraPermission = ContextCompat.CheckSelfPermission(Platform.CurrentActivity!, Manifest.Permission.Camera);
-        var audioPermission = ContextCompat.CheckSelfPermission(Platform.CurrentActivity!, Manifest.Permission.RecordAudio);
-        var storagePermission = ContextCompat.CheckSelfPermission(Platform.CurrentActivity!, Manifest.Permission.WriteExternalStorage);
+        var activity = Platform.CurrentActivity;
+        if (activity == null)
+            return false;
 
-        if (cameraPermission != Android.Content.PM.Permission.Granted ||
-            audioPermission != Android.Content.PM.Permission.Granted ||
-            storagePermission != Android.Content.PM.Permission.Granted)
+        // the video goes to app private storage - no storage permission (which API 33+ never grants anyway)
+        string[] required = captureAudio
+            ? [Manifest.Permission.Camera, Manifest.Permission.RecordAudio]
+            : [Manifest.Permission.Camera];
+
+        if (required.All(x => IsGranted(activity, x)))
+            return true;
+
+        ActivityCompat.RequestPermissions(activity, required, 1001);
+
+        // the result comes back to the activity - poll for it rather than wiring a callback through MainActivity
+        for (var i = 0; i < 20; i++)
         {
-            if (Platform.CurrentActivity is AndroidX.AppCompat.App.AppCompatActivity activity)
-            {
-                ActivityCompat.RequestPermissions(activity, 
-                    [Manifest.Permission.Camera, Manifest.Permission.RecordAudio, Manifest.Permission.WriteExternalStorage], 
-                    1001);
-            }
-            
-            // Wait for permission result (simplified)
-            await Task.Delay(2000);
-            
-            cameraPermission = ContextCompat.CheckSelfPermission(Platform.CurrentActivity!, Manifest.Permission.Camera);
-            audioPermission = ContextCompat.CheckSelfPermission(Platform.CurrentActivity!, Manifest.Permission.RecordAudio);
-            
-            return cameraPermission == Android.Content.PM.Permission.Granted && 
-                   audioPermission == Android.Content.PM.Permission.Granted;
+            await Task.Delay(500);
+            if (required.All(x => IsGranted(activity, x)))
+                return true;
         }
-
-        return true;
+        return false;
     }
+
+
+    static bool IsGranted(Context context, string permission)
+        => ContextCompat.CheckSelfPermission(context, permission) == Android.Content.PM.Permission.Granted;
+
 
     string? GetCameraId(bool useFrontCamera)
     {
-        if (this.cameraManager == null) return null;
+        var wanted = useFrontCamera ? (int)LensFacing.Front : (int)LensFacing.Back;
 
-        var cameraIds = this.cameraManager.GetCameraIdList();
-        
-        foreach (var id in cameraIds)
-        {
-            var characteristics = this.cameraManager.GetCameraCharacteristics(id);
-            var facing = (int)characteristics.Get(CameraCharacteristics.LensFacing)!;
-            
-            if (useFrontCamera && facing == (int)LensFacing.Front)
-                return id;
-            
-            if (!useFrontCamera && facing == (int)LensFacing.Back)
-                return id;
-        }
-
-        return null;
+        return this.cameraManager!
+            .GetCameraIdList()
+            .FirstOrDefault(id =>
+            {
+                var facing = this.cameraManager.GetCameraCharacteristics(id).Get(CameraCharacteristics.LensFacing);
+                return facing != null && (int)facing == wanted;
+            });
     }
 
-    
+
+    /// <summary>
+    /// Front cameras often cannot record 1080p - take the largest 16:9 size up to 1080p the camera
+    /// says MediaRecorder can have, rather than failing Prepare / session configuration
+    /// </summary>
+    static Android.Util.Size ChooseVideoSize(CameraCharacteristics characteristics)
+    {
+        var map = characteristics.Get(CameraCharacteristics.ScalerStreamConfigurationMap) as StreamConfigurationMap;
+        var sizes = map?.GetOutputSizes(Java.Lang.Class.FromType(typeof(MediaRecorder))) ?? [];
+
+        return sizes
+            .Where(x => x.Width <= 1920 && x.Height <= 1080 && x.Width * 9 == x.Height * 16)
+            .OrderByDescending(x => x.Width)
+            .FirstOrDefault()
+            ?? sizes
+                .Where(x => x.Width <= 1920 && x.Height <= 1080)
+                .OrderByDescending(x => x.Width * x.Height)
+                .FirstOrDefault()
+            ?? new Android.Util.Size(1280, 720);
+    }
+
+
+    /// <summary>
+    /// The rotation to record with so the video is upright for how the screen is turned right now
+    /// (developer.android.com - camera orientations, computeRelativeRotation)
+    /// </summary>
+    static int GetRelativeRotation(CameraCharacteristics characteristics, Android.App.Activity activity)
+    {
+        var sensorDegrees = (int)(characteristics.Get(CameraCharacteristics.SensorOrientation) ?? 0);
+        var facing = characteristics.Get(CameraCharacteristics.LensFacing);
+        var sign = facing != null && (int)facing == (int)LensFacing.Front ? 1 : -1;
+
+#pragma warning disable CA1422, CA1416
+        var rotation = OperatingSystem.IsAndroidVersionAtLeast(30)
+            ? activity.Display?.Rotation
+            : activity.WindowManager?.DefaultDisplay?.Rotation;
+#pragma warning restore CA1422, CA1416
+
+        var surfaceDegrees = rotation switch
+        {
+            SurfaceOrientation.Rotation90 => 90,
+            SurfaceOrientation.Rotation180 => 180,
+            SurfaceOrientation.Rotation270 => 270,
+            _ => 0
+        };
+
+        return (sensorDegrees - surfaceDegrees * sign + 360) % 360;
+    }
+
+
     void Cleanup()
     {
         try { this.captureSession?.Close(); }
@@ -181,39 +218,39 @@ public class VideoRecorder(ILogger<VideoRecorder> logger) : BaseVideoRecorder(lo
         finally { this.mediaRecorder = null; }
     }
 
-    
-    private class CameraStateCallback(VideoRecorder service) : CameraDevice.StateCallback
+
+    class CameraStateCallback(VideoRecorder service, TaskCompletionSource<CameraDevice> opened) : CameraDevice.StateCallback
     {
         public override void OnOpened(CameraDevice camera)
         {
-            service.cameraDevice = camera;
+            if (!opened.TrySetResult(camera))
+                camera.Close(); // opened after we gave up waiting
         }
 
         public override void OnDisconnected(CameraDevice camera)
         {
             camera.Close();
+            opened.TrySetException(new InvalidOperationException("Camera disconnected"));
             service.cameraDevice = null;
         }
 
         public override void OnError(CameraDevice camera, CameraError error)
         {
             camera.Close();
-            
             service.cameraDevice = null;
-            service.OnError(new InvalidOperationException($"Camera Error: {error}"));
+
+            var ex = new InvalidOperationException($"Camera Error: {error}");
+            if (!opened.TrySetException(ex))
+                service.OnError(ex);
         }
     }
 
-    class CaptureStateCallback(VideoRecorder service) : CameraCaptureSession.StateCallback
+    class CaptureStateCallback(TaskCompletionSource<CameraCaptureSession> configured) : CameraCaptureSession.StateCallback
     {
         public override void OnConfigured(CameraCaptureSession session)
-        {
-            service.captureSession = session;
-        }
+            => configured.TrySetResult(session);
 
         public override void OnConfigureFailed(CameraCaptureSession session)
-        {
-            // service.logger.LogError("Capture session configuration failed");
-        }
+            => configured.TrySetException(new InvalidOperationException("Camera capture session configuration failed"));
     }
 }

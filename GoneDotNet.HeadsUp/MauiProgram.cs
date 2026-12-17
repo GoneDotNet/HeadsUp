@@ -21,6 +21,9 @@ public static class MauiProgram
         
         builder
             .UseMauiApp<App>()
+            // required by Shiny.Speech - Android mic permission requests and activity tracking go
+            // through Shiny.Core, without it RequestAccess times out and speech never starts
+            .UseShiny()
             .UseShinyMediaElement()
             .UseShinyShell(x => x
                 .AddGeneratedMaps()

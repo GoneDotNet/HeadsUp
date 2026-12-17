@@ -4,15 +4,25 @@ namespace GoneDotNet.HeadsUp;
 [ShellMap<ScoreListPage>]
 public partial class ScoreListViewModel(
     INavigator navigator,
-    IGameService gameService
+    IGameService gameService,
+    ILogger<ScoreListViewModel> logger
 ) : ObservableObject, IPageLifecycleAware
 {
-    [ObservableProperty] List<GameResultViewModel> games;
+    [ObservableProperty] List<GameResultViewModel> games = [];
     
     
     public async void OnAppearing()
     {
-        var gameResults = await gameService.GetGameResults();
+        List<GameResult> gameResults;
+        try
+        {
+            gameResults = await gameService.GetGameResults();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to load game results");
+            gameResults = [];
+        }
 
         this.Games = gameResults
             .Select(x => new GameResultViewModel(

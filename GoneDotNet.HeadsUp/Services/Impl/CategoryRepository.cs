@@ -98,5 +98,5 @@ public class CategoryRepository(IDocumentStore store, IFileSystem fileSystem) : 
 
 
     public Task Remove(int id)
-        => store.Remove<Data>(id.ToString());
+        => store.Remove<Data>(id);
 }

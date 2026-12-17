@@ -58,11 +58,12 @@ public class CarReadyScreen : Screen
     {
         try
         {
-            var questions = await CarServiceResolver.AnswerProvider.GenerateAnswers(
-                category, Constants.MaxAnswersPerGame, CancellationToken.None);
-            CarServiceResolver.GameService.StartGame(category, questions);
-
-            CarServiceResolver.Beeper.SetThemeVolume(0.5f);
+            var questions = await GameAnswers.Deal(
+                CarServiceResolver.CategoryRepo,
+                CarServiceResolver.AnswerProvider,
+                category,
+                CancellationToken.None
+            );
             isReady = true;
 
             for (int count = 5; count > 0; count--)
@@ -74,6 +75,7 @@ public class CarReadyScreen : Screen
                 await Task.Delay(1000);
             }
 
+            CarServiceResolver.GameService.StartGame(category, questions);
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 ScreenManager.Pop();

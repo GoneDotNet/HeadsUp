@@ -10,6 +10,7 @@ public class CarGameScreen : Screen
     readonly GameEngine engine;
     readonly IAnswerDetector[] detectors;
     bool answerBlurred;
+    int stopped;
 
     public CarGameScreen(CarContext carContext) : base(carContext)
     {
@@ -19,7 +20,52 @@ public class CarGameScreen : Screen
         engine.GameOver += OnGameOver;
         engine.Start();
 
+        // leaving mid game has to save it and let go of the mic, not leave both running behind the menu
+        carContext.OnBackPressedDispatcher.AddCallback(this, new QuitOnBack(this));
+
         _ = StartDetectorsAsync();
+    }
+
+
+    async Task StopGame()
+    {
+        if (Interlocked.Exchange(ref stopped, 1) == 1)
+            return;
+
+        engine.StateChanged -= OnStateChanged;
+        engine.GameOver -= OnGameOver;
+
+        try
+        {
+            await engine.Stop();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Failed to save game: {ex}");
+        }
+
+        foreach (var detector in detectors)
+        {
+            detector.AnswerDetected -= OnDetectorAnswerDetected;
+            try
+            {
+                await detector.Stop();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to stop detector: {ex}");
+            }
+        }
+    }
+
+
+    class QuitOnBack(CarGameScreen screen) : AndroidX.Activity.OnBackPressedCallback(true)
+    {
+        public override void HandleOnBackPressed()
+        {
+            _ = screen.StopGame();
+            screen.ScreenManager.Pop();
+        }
     }
 
     async Task StartDetectorsAsync()
@@ -98,6 +144,7 @@ public class CarGameScreen : Screen
 
         return new PaneTemplate.Builder(paneBuilder.Build())
             .SetTitle("🎮 GAME")
+            .SetHeaderAction(Action.Back)
             .SetActionStrip(actionStrip)
             .Build();
     }
@@ -109,14 +156,7 @@ public class CarGameScreen : Screen
 
     async void OnGameOver(object? sender, EventArgs e)
     {
-        engine.StateChanged -= OnStateChanged;
-        engine.GameOver -= OnGameOver;
-
-        foreach (var detector in detectors)
-        {
-            detector.AnswerDetected -= OnDetectorAnswerDetected;
-            await detector.Stop();
-        }
+        await StopGame();
 
         await MainThread.InvokeOnMainThreadAsync(() =>
         {

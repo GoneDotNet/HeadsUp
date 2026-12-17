@@ -9,67 +9,65 @@ public partial class ReadyViewModel(
     IAnswerProvider answerProvider,
     ICategoryRespository categoryRepository,
     IBeepService beeper,
+    IScreenInfo screen,
     ILogger<ReadyViewModel> logger
 ) : ObservableObject, IPageLifecycleAware
 {
-    [ObservableProperty] string category;
+    [ObservableProperty] string category = String.Empty;
     [ObservableProperty] int countdown = 5;
+    CancellationTokenSource? cts;
+    bool startedGame;
 
 
     public async void OnAppearing()
     {
+        this.cts?.Cancel();
+        var source = this.cts = new CancellationTokenSource();
+        var ct = source.Token;
+        this.startedGame = false;
+
+        // the game is played in landscape on the forehead - turn now so the players get set up
+        await screen.SetOrientation(DeviceOrientation.Landscape);
+
         try
         {
-            var cat = await categoryRepository.GetByName(this.Category);
-            ProvidedAnswer[] answers;
+            var answers = await GameAnswers.Deal(categoryRepository, answerProvider, this.Category, ct);
 
-            if (cat != null && cat.Answers.Count > 0)
-            {
-                // use stored answers in random order
-                answers = cat.Answers
-                    .OrderBy(_ => Random.Shared.Next())
-                    .Take(Constants.MaxAnswersPerGame)
-                    .ToArray();
-            }
-            else
-            {
-                // fallback for legacy/seed categories without stored answers - generate and save
-                answers = await answerProvider.GenerateAnswers(
-                    this.Category,
-                    Constants.MaxAnswersPerCategory,
-                    CancellationToken.None
-                );
-                await categoryRepository.SaveAnswers(this.Category, answers.ToList());
-
-                answers = answers
-                    .OrderBy(_ => Random.Shared.Next())
-                    .Take(Constants.MaxAnswersPerGame)
-                    .ToArray();
-            }
-
-            gameService.StartGame(this.Category, answers);
-
-            beeper.SetThemeVolume(0.5f);
+            this.Countdown = 5;
             var count = 5;
             while (count != 0)
             {
-                await Task.Delay(1000);
+                await Task.Delay(1000, ct);
                 count--;
                 this.Countdown = count;
                 beeper.Countdown();
             }
 
+            // started only once the countdown is through - backing out of it leaves no game behind
+            gameService.StartGame(this.Category, answers);
+            this.startedGame = true;
             await navigator.NavigateTo<GameViewModel>();
+        }
+        catch (OperationCanceledException)
+        {
+            // the user left the page - do not carry on into a game they backed out of
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Error starting game");
-            await dialogs.Alert("Error", $"An error occurred while starting the game.  Make sure you are connected to the internet");
+            await screen.ResetOrientation();
+            await dialogs.Alert("Error", "An error occurred while starting the game.  Make sure you are connected to the internet");
             await navigator.GoBack();
         }
     }
 
     public void OnDisappearing()
     {
+        this.cts?.Cancel();
+        this.cts = null;
+
+        // the game page takes the landscape lock over - anywhere else gets the rotation back
+        if (!this.startedGame)
+            _ = screen.ResetOrientation();
     }
 }

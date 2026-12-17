@@ -14,25 +14,25 @@ public class VideoRecorder(ILogger<VideoRecorder> logger) : BaseVideoRecorder(lo
     AVCaptureDeviceInput? videoInput;
     AVCaptureDeviceInput? audioInput;
     NSUrl? outputFileUrl;
+    TaskCompletionSource? finished;
 
 
     public override bool IsSupported => UIDevice.CurrentDevice.CheckSystemVersion(10, 0); // iOS 10.0+
 
-    protected override async Task<bool> StartRecordingPlatformAsync(string outputPath, bool useFrontCamera, bool captureAudio)
+    protected override async Task StartRecordingPlatformAsync(string outputPath, bool useFrontCamera, bool captureAudio)
     {
         try
         {
-            // Request permissions
             var cameraStatus = await AVCaptureDevice.RequestAccessForMediaTypeAsync(AVAuthorizationMediaType.Video);
-            var audioStatus = await AVCaptureDevice.RequestAccessForMediaTypeAsync(AVAuthorizationMediaType.Audio);
+            if (!cameraStatus)
+                throw new UnauthorizedAccessException("Camera permission is required");
 
-            if (!cameraStatus || !audioStatus)
-                throw new UnauthorizedAccessException("Camera and microphone permissions are required");
+            if (captureAudio && !await AVCaptureDevice.RequestAccessForMediaTypeAsync(AVAuthorizationMediaType.Audio))
+                throw new UnauthorizedAccessException("Microphone permission is required");
 
             // Setup capture session — do NOT let it reconfigure our shared AVAudioSession
             // (would otherwise interrupt SFSpeechRecognizer / Shiny.Speech in the middle of a game)
             this.captureSession = new AVCaptureSession();
-            this.captureSession.SessionPreset = AVCaptureSession.Preset1920x1080;
             this.captureSession.AutomaticallyConfiguresApplicationAudioSession = false;
 
             // Setup video input
@@ -50,6 +50,11 @@ public class VideoRecorder(ILogger<VideoRecorder> logger) : BaseVideoRecorder(lo
                 throw new InvalidOperationException("Cannot add video input to capture session");
 
             this.captureSession.AddInput(this.videoInput);
+
+            // not every front camera does 1080p
+            this.captureSession.SessionPreset = this.captureSession.CanSetSessionPreset(AVCaptureSession.Preset1920x1080)
+                ? AVCaptureSession.Preset1920x1080
+                : AVCaptureSession.PresetHigh;
 
             // Setup audio input
             if (captureAudio)
@@ -69,37 +74,84 @@ public class VideoRecorder(ILogger<VideoRecorder> logger) : BaseVideoRecorder(lo
                 throw new InvalidOperationException("Cannot add movie output to capture session");
             
             this.captureSession.AddOutput(this.movieOutput);
+            this.SetVideoOrientation();
 
             this.outputFileUrl = NSUrl.FromFilename(outputPath);
-            this.captureSession.StartRunning();
+
+            // StartRunning blocks until the camera is up - keep it off the UI thread
+            var session = this.captureSession;
+            await Task.Run(session.StartRunning);
 
             // Start recording
+            this.finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var recordingDelegate = new MovieFileOutputRecordingDelegate(this);
             this.movieOutput.StartRecordingToOutputFile(this.outputFileUrl, recordingDelegate);
-
-            return true;
         }
-        catch (Exception ex)
+        catch
         {
-            logger.LogError(ex, "Failed to start video recorder");
+            // thrown rather than swallowed - otherwise the base class reports a recording that never started
             this.Cleanup();
-            return false;
+            throw;
         }
     }
 
-    protected override string? StopRecordingPlatform()
+
+    /// <summary>
+    /// Records upright for the way the interface is turned - without it every game (played in
+    /// landscape) plays back sideways
+    /// </summary>
+    void SetVideoOrientation()
+    {
+        var connection = this.movieOutput?.ConnectionFromMediaType(AVMediaTypes.Video.GetConstant()!);
+        if (connection == null)
+            return;
+
+        var interfaceOrientation = UIApplication.SharedApplication
+            .ConnectedScenes
+            .OfType<UIWindowScene>()
+            .Select(x => OperatingSystem.IsIOSVersionAtLeast(26) || OperatingSystem.IsMacCatalystVersionAtLeast(26)
+                ? x.EffectiveGeometry.InterfaceOrientation
+#pragma warning disable CA1422
+                : x.InterfaceOrientation)
+#pragma warning restore CA1422
+            .FirstOrDefault(UIInterfaceOrientation.Portrait);
+
+#pragma warning disable CA1422 // VideoOrientation is replaced by VideoRotationAngle on 17+, but still works and covers 15/16
+        if (connection.SupportsVideoOrientation)
+        {
+            connection.VideoOrientation = interfaceOrientation switch
+            {
+                UIInterfaceOrientation.LandscapeLeft => AVCaptureVideoOrientation.LandscapeLeft,
+                UIInterfaceOrientation.LandscapeRight => AVCaptureVideoOrientation.LandscapeRight,
+                UIInterfaceOrientation.PortraitUpsideDown => AVCaptureVideoOrientation.PortraitUpsideDown,
+                _ => AVCaptureVideoOrientation.Portrait
+            };
+        }
+#pragma warning restore CA1422
+    }
+
+    protected override async Task<string?> StopRecordingPlatform()
     {
         try
         {
-            this.movieOutput?.StopRecording();
-            this.Cleanup();
+            // the movie file is finished asynchronously - tearing the session down before
+            // FinishedRecording leaves a truncated file the score page cannot play
+            var finished = this.finished;
+            if (this.movieOutput?.Recording == true && finished != null)
+            {
+                this.movieOutput.StopRecording();
+                await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            }
             return this.outputFileUrl?.Path;
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to stop video recorder");
-            this.Cleanup();
             throw;
+        }
+        finally
+        {
+            this.Cleanup();
         }
     }
 
@@ -166,14 +218,12 @@ public class VideoRecorder(ILogger<VideoRecorder> logger) : BaseVideoRecorder(lo
 
     internal void ProcessDelegate(NSError? error, NSUrl outputFileUrl)
     {
+        // an error here can still mean a usable file (AVErrorRecordingSuccessfullyFinishedKey) - either
+        // way the stop is over
+        this.finished?.TrySetResult();
+
         if (error != null)
-        {
             this.OnError(new Exception(error.LocalizedDescription));
-        }
-        else
-        {
-            this.OnStatusChanged(false);
-        }
     }
 
     class MovieFileOutputRecordingDelegate(VideoRecorder service) : AVCaptureFileOutputRecordingDelegate

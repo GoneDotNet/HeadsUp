@@ -7,23 +7,49 @@ namespace GoneDotNet.HeadsUp;
 public class CarPlaySceneDelegate : CPTemplateApplicationSceneDelegate
 {
     CPInterfaceController? interfaceController;
+    CarPlayGameScreen? currentGame;
     IServiceProvider Services => IPlatformApplication.Current!.Services;
 
     IBeepService Beeper => Services.GetRequiredService<IBeepService>();
     ICategoryRespository CategoryRepo => Services.GetRequiredService<ICategoryRespository>();
     IGameService GameService => Services.GetRequiredService<IGameService>();
     IAnswerProvider AnswerProvider => Services.GetRequiredService<IAnswerProvider>();
-    IEnumerable<IAnswerDetector> AnswerDetectors => Services.GetServices<IAnswerDetector>();
+    IEnumerable<IAnswerDetector> AnswerDetectors => Services
+        .GetServices<IAnswerDetector>()
+        .Where(x => !x.IsHandheldOnly);
 
     public override void DidConnect(CPTemplateApplicationScene templateApplicationScene, CPInterfaceController interfaceController)
     {
         this.interfaceController = interfaceController;
+        interfaceController.Delegate = new InterfaceDelegate(this);
         ShowMainScreen();
     }
 
     public override void DidDisconnect(CPTemplateApplicationScene templateApplicationScene, CPInterfaceController interfaceController)
     {
         this.interfaceController = null;
+        this.EndCurrentGame();
+    }
+
+
+    void EndCurrentGame()
+    {
+        var game = this.currentGame;
+        this.currentGame = null;
+        if (game != null)
+            _ = game.StopGame();
+    }
+
+
+    // the game template popped (back button, or game over moving to the score) - a game left running
+    // would keep the mic open behind the menu
+    class InterfaceDelegate(CarPlaySceneDelegate owner) : CPInterfaceControllerDelegate
+    {
+        public override void TemplateDidDisappear(CPTemplate aTemplate, bool animated)
+        {
+            if (owner.currentGame?.Template == aTemplate)
+                owner.EndCurrentGame();
+        }
     }
 
     void ShowMainScreen()
@@ -36,7 +62,7 @@ public class CarPlaySceneDelegate : CPTemplateApplicationSceneDelegate
     public void NavigateToGame(string category)
     {
         if (interfaceController == null) return;
-        var screen = new CarPlayReadyScreen(interfaceController, Beeper, GameService, AnswerProvider, category, this);
+        var screen = new CarPlayReadyScreen(interfaceController, Beeper, GameService, AnswerProvider, CategoryRepo, category, this);
         interfaceController.PushTemplate(screen.Template, true, null);
     }
 
@@ -44,6 +70,7 @@ public class CarPlaySceneDelegate : CPTemplateApplicationSceneDelegate
     {
         if (interfaceController == null) return;
         var screen = new CarPlayGameScreen(interfaceController, Beeper, GameService, this, AnswerDetectors);
+        this.currentGame = screen;
         interfaceController.PushTemplate(screen.Template, true, null);
     }
 

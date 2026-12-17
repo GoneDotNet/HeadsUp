@@ -9,26 +9,31 @@ public partial class CategoryListViewModel(
 ) : ObservableObject, IPageLifecycleAware
 {
     [ObservableProperty] bool isBusy;
-    [ObservableProperty] List<CategoryItemViewModel> categories;
+    [ObservableProperty] List<CategoryItemViewModel> categories = [];
     [RelayCommand] Task Create() => navigator.NavigateToCategoryCreate();
     [RelayCommand]
     async Task Load()
     {
         this.IsBusy = true;
-        var items = await repository.GetAll();
-        this.Categories = items
-            .Select(x => new CategoryItemViewModel(
-                dialogs, 
-                x,
-                async () =>
-                {
-                    await repository.Remove(x.Id);
-                    this.LoadCommand.Execute(null!);
-                }
-            ))
-            .ToList();
-        
-        this.IsBusy = false;
+        try
+        {
+            var items = await repository.GetAll();
+            this.Categories = items
+                .Select(x => new CategoryItemViewModel(
+                    dialogs,
+                    x,
+                    async () =>
+                    {
+                        await repository.Remove(x.Id);
+                        await this.Load();
+                    }
+                ))
+                .ToList();
+        }
+        finally
+        {
+            this.IsBusy = false;
+        }
     }
 
     public void OnAppearing()

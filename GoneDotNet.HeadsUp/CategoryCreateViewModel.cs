@@ -12,9 +12,9 @@ public partial class CategoryCreateViewModel(
 {
     [ObservableProperty] 
     [NotifyCanExecuteChangedFor(nameof(AddCommand))]
-    string name;
+    string name = String.Empty;
     
-    [ObservableProperty] string description;
+    [ObservableProperty] string description = String.Empty;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddCommand))]
@@ -23,7 +23,7 @@ public partial class CategoryCreateViewModel(
 
     public bool IsNotBusy => !this.IsBusy;
 
-    [ObservableProperty] string busyMessage;
+    [ObservableProperty] string busyMessage = String.Empty;
 
 
     [RelayCommand(CanExecute = nameof(CanAdd))]
@@ -39,14 +39,16 @@ public partial class CategoryCreateViewModel(
         this.BusyMessage = "Generating answers with AI...";
         try
         {
+            // "Movies " and "Movies" would otherwise be two categories that look the same
+            var name = this.Name.Trim();
             var answers = await answerProvider.GenerateAnswers(
-                this.Name,
+                name,
                 Constants.MaxAnswersPerCategory,
                 CancellationToken.None
             );
 
             this.BusyMessage = "Saving category...";
-            var created = await repo.Create(this.Name, this.Description, answers.ToList());
+            var created = await repo.Create(name, this.Description?.Trim() ?? String.Empty, answers.ToList());
             if (!created)
             {
                 await dialogs.Alert("Error", "Could not create category, it may already exist.");
@@ -55,7 +57,7 @@ public partial class CategoryCreateViewModel(
             {
                 await dialogs.Alert(
                     "Created", 
-                    $"Category '{this.Name}' created with {answers.Length} answers!"
+                    $"Category '{name}' created with {answers.Length} answers!"
                 );
                 await navigator.GoBack();
             }

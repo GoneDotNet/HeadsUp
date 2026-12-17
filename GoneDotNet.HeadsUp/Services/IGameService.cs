@@ -14,7 +14,11 @@ public interface IGameService
     void StartGame(string category, ProvidedAnswer[] answers);
     Task EndGame();
 
-    void MarkAnswer(AnswerType answerType);
+    /// <summary>
+    /// Records the current answer and moves to the next one
+    /// </summary>
+    /// <returns>false when the deck is used up and there is no next answer</returns>
+    bool MarkAnswer(AnswerType answerType);
 
     Task<GameResult> GetGameResult(Guid gameId);
     Task<List<GameResult>> GetGameResults();

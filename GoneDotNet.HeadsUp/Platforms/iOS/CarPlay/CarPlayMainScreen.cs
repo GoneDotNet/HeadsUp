@@ -48,12 +48,8 @@ public class CarPlayMainScreen
             var item = new CPListItem(c.Name, c.Description);
             item.Handler = (listItem, completion) =>
             {
-                if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
-                {
-                    navigator.ShowAlert("No Connection", "An internet connection is required to play.");
-                    completion();
-                    return;
-                }
+                // categories with stored answers play offline - the ready screen reports it if
+                // answers have to be generated and there is no connection
                 navigator.ShowConfirm("Start Game", $"Start a new game in the {c.Name} category?", confirmed =>
                 {
                     if (confirmed)

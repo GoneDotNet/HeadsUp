@@ -12,19 +12,25 @@ public class GameService(
 {
     public bool IsGameInProgress { get; private set; }
     public Guid Id { get; private set; }
-    public ProvidedAnswer CurrentAnswer { get; private set; }
-    public string CurrentCategory { get; private set; }
+    public ProvidedAnswer CurrentAnswer { get; private set; } = null!;
+    public string CurrentCategory { get; private set; } = String.Empty;
     public int AnswerNumber { get; private set; }
 
     public event EventHandler? CurrentAnswerChanged;
 
     readonly List<(string Answer, DateTimeOffset Timestamp, AnswerType AnswerType)> history = new();
     ProvidedAnswer[]? answers;
+    bool currentAnswered;
 
     public void StartGame(string category, ProvidedAnswer[] answers)
     {
+        if (answers.Length == 0)
+            throw new ArgumentException("A game needs at least one answer", nameof(answers));
+
+        // a game abandoned before it was played (backing out of the ready countdown) never reached
+        // EndGame - it is replaced rather than left blocking every game after it
         if (this.IsGameInProgress)
-            return;
+            logger.LogDebug("Discarding unfinished game {GameId}", this.Id);
 
         this.IsGameInProgress = true;
         this.history.Clear();
@@ -33,6 +39,7 @@ public class GameService(
         this.CurrentCategory = category;
         this.answers = answers;
         this.AnswerNumber = 1;
+        this.currentAnswered = false;
         this.CurrentAnswer = this.answers[0];
         this.CurrentAnswerChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -62,25 +69,38 @@ public class GameService(
             });
         }
 
-        // add current answer as unanswered
-        game.Answers.Add(new GameAnswer
+        // the answer on screen when time ran out - unless the deck ran out and it was already scored
+        if (!this.currentAnswered)
         {
-            Value = this.CurrentAnswer.DisplayValue,
-            Timestamp = timeProvider.GetUtcNow(),
-            AnswerType = null
-        });
+            game.Answers.Add(new GameAnswer
+            {
+                Value = this.CurrentAnswer.DisplayValue,
+                Timestamp = timeProvider.GetUtcNow(),
+                AnswerType = null
+            });
+        }
         
         await store.Insert(game);
     }
 
     
-    public void MarkAnswer(AnswerType answerType)
+    public bool MarkAnswer(AnswerType answerType)
     {
-        this.history.Add((this.CurrentAnswer.DisplayValue, DateTimeOffset.UtcNow, answerType));
+        if (!this.IsGameInProgress || this.currentAnswered || this.answers == null)
+            return false;
+
+        this.history.Add((this.CurrentAnswer.DisplayValue, timeProvider.GetUtcNow(), answerType));
+
+        if (this.AnswerNumber >= this.answers.Length)
+        {
+            this.currentAnswered = true;
+            return false;
+        }
 
         this.AnswerNumber++;
         this.CurrentAnswer = this.answers[this.AnswerNumber - 1];
         this.CurrentAnswerChanged?.Invoke(this, EventArgs.Empty);
+        return true;
     }
     
 

@@ -8,7 +8,7 @@ public abstract class BaseVideoRecorder(ILogger logger) : IVideoRecorder
 
     public abstract bool IsSupported { get; }
     protected abstract Task StartRecordingPlatformAsync(string outputPath, bool useFrontCamera, bool captureAudio);
-    protected abstract string? StopRecordingPlatform();
+    protected abstract Task<string?> StopRecordingPlatform();
 
     protected virtual void OnError(Exception ex)
     {
@@ -39,14 +39,14 @@ public abstract class BaseVideoRecorder(ILogger logger) : IVideoRecorder
         StatusChanged?.Invoke(this, IsRecording);
     }
 
-    public string? StopRecording()
+    public async Task<string?> StopRecording()
     {
         try
         {
             if (!IsRecording)
                 return null;
 
-            var result = StopRecordingPlatform();
+            var result = await StopRecordingPlatform();
             IsRecording = false;
             
             StatusChanged?.Invoke(this, IsRecording);

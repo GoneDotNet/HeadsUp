@@ -84,12 +84,8 @@ public class CarMainScreen : Screen
                     .AddText(c.Description ?? "")
                     .SetOnClickListener(new ActionClickListener(() =>
                     {
-                        if (Microsoft.Maui.Networking.Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
-                        {
-                            ScreenManager.Push(new CarAlertScreen(CarContext, "No Connection",
-                                "An internet connection is required to play."));
-                            return;
-                        }
+                        // categories with stored answers play offline - the ready screen reports it
+                        // if answers have to be generated and there is no connection
                         ScreenManager.Push(new CarReadyScreen(CarContext, c.Name));
                     }))
                     .Build()

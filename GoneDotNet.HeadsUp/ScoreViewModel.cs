@@ -3,9 +3,10 @@ namespace GoneDotNet.HeadsUp;
 [ShellMap<ScorePage>]
 public partial class ScoreViewModel(
     INavigator navigator,
-    IBeepService beeper,
     IGameService gameService,
-    IFileSystem fileSystem
+    IFileSystem fileSystem,
+    IDialogs dialogs,
+    ILogger<ScoreViewModel> logger
 ) : ObservableObject, IPageLifecycleAware
 {
     [ObservableProperty] string? videoUrl;
@@ -31,13 +32,27 @@ public partial class ScoreViewModel(
     
     public async void OnAppearing()
     {
-        beeper.SetThemeVolume(0.3f);
-        var game = await gameService.GetGameResult(this.GameId);
+        GameResult game;
+        try
+        {
+            game = await gameService.GetGameResult(this.GameId);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to load game {GameId}", this.GameId);
+            await dialogs.Alert("Error", "This game could not be loaded.");
+            await navigator.GoBack();
+            return;
+        }
 
         this.Category = game.Category;
         this.CreatedAt = game.CreatedAt;
         this.Score = game.Answers.Count(y => y.AnswerType == AnswerType.Success);
-        this.VideoUrl = Path.Combine(fileSystem.AppDataDirectory, game.GameId + ".mp4");
+
+        // there is no video when the camera was refused or recording failed - pointing the player at a
+        // missing file only gets an error from it
+        var video = Path.Combine(fileSystem.AppDataDirectory, game.GameId + ".mp4");
+        this.VideoUrl = File.Exists(video) ? video : null;
         
         this.Answers = game.Answers
             .Select(x => new AnswerResult(
@@ -55,7 +70,6 @@ public partial class ScoreViewModel(
     
     public void OnDisappearing()
     {
-        beeper.SetThemeVolume(1.0f);
     }
 }
 

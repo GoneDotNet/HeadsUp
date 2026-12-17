@@ -10,6 +10,7 @@ public class CarPlayReadyScreen
     readonly IBeepService beeper;
     readonly IGameService gameService;
     readonly IAnswerProvider answerProvider;
+    readonly ICategoryRespository categoryRepository;
     readonly string category;
     readonly CarPlaySceneDelegate navigator;
 
@@ -20,6 +21,7 @@ public class CarPlayReadyScreen
         IBeepService beeper,
         IGameService gameService,
         IAnswerProvider answerProvider,
+        ICategoryRespository categoryRepository,
         string category,
         CarPlaySceneDelegate navigator)
     {
@@ -27,6 +29,7 @@ public class CarPlayReadyScreen
         this.beeper = beeper;
         this.gameService = gameService;
         this.answerProvider = answerProvider;
+        this.categoryRepository = categoryRepository;
         this.category = category;
         this.navigator = navigator;
 
@@ -50,10 +53,7 @@ public class CarPlayReadyScreen
     {
         try
         {
-            var questions = await answerProvider.GenerateAnswers(category, Constants.MaxAnswersPerGame, CancellationToken.None);
-            gameService.StartGame(category, questions);
-
-            beeper.SetThemeVolume(0.5f);
+            var questions = await GameAnswers.Deal(categoryRepository, answerProvider, category, CancellationToken.None);
 
             for (int count = 5; count > 0; count--)
             {
@@ -67,6 +67,7 @@ public class CarPlayReadyScreen
                 await Task.Delay(1000);
             }
 
+            gameService.StartGame(category, questions);
             navigator.GoBack(); // pop ready screen
             navigator.NavigateToGamePlay();
         }

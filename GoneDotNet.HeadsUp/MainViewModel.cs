@@ -19,6 +19,7 @@ public partial class MainViewModel(
     bool isSeeding;
 
     public bool IsNotSeeding => !this.IsSeeding;
+    static bool seedOffered;
 
     [RelayCommand]
     void ToggleThemeSong()
@@ -51,8 +52,10 @@ public partial class MainViewModel(
             beeper.SetThemeVolume(1.0f);
         }
 
-        if (versionTracking.IsFirstLaunchEver)
+        // IsFirstLaunchEver stays true for the whole first session - only offer once
+        if (versionTracking.IsFirstLaunchEver && !seedOffered)
         {
+            seedOffered = true;
             var seed = await dialogs.Confirm(
                 "Welcome!",
                 "Would you like to create some default categories to get started?"
@@ -82,7 +85,10 @@ public partial class MainViewModel(
         {
             logger.LogError(ex, "Failed to seed default categories");
         }
-        this.IsSeeding = false;
+        finally
+        {
+            this.IsSeeding = false;
+        }
     }
 
     async Task LoadCategories()

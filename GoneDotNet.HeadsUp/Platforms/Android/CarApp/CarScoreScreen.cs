@@ -57,26 +57,29 @@ public class CarScoreScreen : Screen
             );
         }
 
-        var headerAction = isFromGame
-            ? new Action.Builder()
-                .SetTitle("🏠 Menu")
-                .SetOnClickListener(new ActionClickListener(() =>
-                {
-                    ScreenManager.PopToRoot();
-                }))
-                .Build()
-            : Action.Back;
-
+        // a template header only takes the standard Back / AppIcon actions - a custom one throws.
+        // From a game the stack is main menu + this screen, so Back is the way home anyway
         return new ListTemplate.Builder()
             .SetTitle($"🏆 {game.Category} - Score: {score}")
-            .SetHeaderAction(headerAction)
+            .SetHeaderAction(Action.Back)
             .SetSingleList(listBuilder.Build())
             .Build();
     }
 
     async Task LoadScore()
     {
-        game = await CarServiceResolver.GameService.GetGameResult(gameId);
-        MainThread.BeginInvokeOnMainThread(() => Invalidate());
+        try
+        {
+            game = await CarServiceResolver.GameService.GetGameResult(gameId);
+            MainThread.BeginInvokeOnMainThread(() => Invalidate());
+        }
+        catch (Exception)
+        {
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                ScreenManager.Pop();
+                ScreenManager.Push(new CarAlertScreen(CarContext, "Error", "This game could not be loaded."));
+            });
+        }
     }
 }

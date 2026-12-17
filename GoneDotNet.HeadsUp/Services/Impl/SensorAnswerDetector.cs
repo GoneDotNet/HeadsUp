@@ -1,203 +1,96 @@
-using System.Numerics;
-
 namespace GoneDotNet.HeadsUp.Services.Impl;
+
 
 [Singleton]
 public class SensorAnswerDetector(ILogger<SensorAnswerDetector> logger) : IAnswerDetector
 {
-    readonly object syncLock = new();
+    readonly Lock sync = new();
+    readonly TiltDetector tilt = new();
     bool isMonitoring;
-    Vector3 baselineAcceleration;
-    bool hasBaseline;
-    DateTime lastFlipTime = DateTime.MinValue;
-    DisplayOrientation currentOrientation = DisplayOrientation.Portrait;
-    const double FlipThresholdDegrees = 35.0;
-    const int FlipCooldownMs = 1000; // Prevent rapid fire flips
-    
+
     public event EventHandler<AnswerType>? AnswerDetected;
-    
+
+    // in a car the phone sits in a mount or a cup holder - every bump would be a flip
+    public bool IsHandheldOnly => true;
+
+
     public Task Start()
     {
-        lock (syncLock)
+        lock (this.sync)
         {
-            if (isMonitoring) return Task.CompletedTask;
-            
-            logger.LogInformation("Starting sensor answer detector");
-            
-            // Reset state
-            hasBaseline = false;
-            lastFlipTime = DateTime.MinValue;
-            
-            // Get current device orientation
-            UpdateDeviceOrientation();
-            
+            if (this.isMonitoring)
+                return Task.CompletedTask;
+
             var accelerometer = Accelerometer.Default;
-            
-            if (accelerometer.IsSupported)
-            {
-                accelerometer.ReadingChanged += OnAccelerometerReadingChanged;
-                accelerometer.Start(SensorSpeed.Game);
-                isMonitoring = true;
-                logger.LogInformation("Accelerometer started successfully with orientation: {Orientation}", currentOrientation);
-            }
-            else
+            if (!accelerometer.IsSupported)
             {
                 logger.LogWarning("Accelerometer not supported on this device");
+                return Task.CompletedTask;
+            }
+
+            this.tilt.Reset();
+            accelerometer.ReadingChanged += this.OnReadingChanged;
+
+            try
+            {
+                if (!accelerometer.IsMonitoring)
+                    accelerometer.Start(SensorSpeed.Game);
+
+                this.isMonitoring = true;
+                logger.LogInformation("Tilt detection started");
+            }
+            catch (Exception ex)
+            {
+                accelerometer.ReadingChanged -= this.OnReadingChanged;
+                logger.LogWarning(ex, "Failed to start the accelerometer");
             }
         }
-        
+
         return Task.CompletedTask;
     }
-    
+
+
     public Task Stop()
     {
-        lock (syncLock)
+        lock (this.sync)
         {
-            if (!isMonitoring) return Task.CompletedTask;
-            
-            logger.LogInformation("Stopping sensor answer detector");
-            
+            if (!this.isMonitoring)
+                return Task.CompletedTask;
+
+            this.isMonitoring = false;
+
             var accelerometer = Accelerometer.Default;
-            if (accelerometer.IsMonitoring)
+            accelerometer.ReadingChanged -= this.OnReadingChanged;
+
+            try
             {
-                accelerometer.ReadingChanged -= OnAccelerometerReadingChanged;
-                accelerometer.Stop();
+                if (accelerometer.IsMonitoring)
+                    accelerometer.Stop();
             }
-            
-            isMonitoring = false;
-            hasBaseline = false;
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Failed to stop the accelerometer");
+            }
+
+            logger.LogInformation("Tilt detection stopped");
         }
-        
+
         return Task.CompletedTask;
     }
-    
-    void UpdateDeviceOrientation()
+
+
+    void OnReadingChanged(object? sender, AccelerometerChangedEventArgs e)
     {
-        try
-        {
-            var displayInfo = DeviceDisplay.Current.MainDisplayInfo;
-            currentOrientation = displayInfo.Orientation;
-            logger.LogDebug("Device orientation updated to: {Orientation}", currentOrientation);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Could not get device orientation, defaulting to Portrait");
-            currentOrientation = DisplayOrientation.Portrait;
-        }
-    }
-    
-    void OnAccelerometerReadingChanged(object? sender, AccelerometerChangedEventArgs e)
-    {
-        try
-        {
-            var acceleration = e.Reading.Acceleration;
-            
-            // Update orientation periodically (but not too frequently)
-            if (DateTime.UtcNow.Subtract(lastFlipTime).TotalSeconds > 2)
-            {
-                UpdateDeviceOrientation();
-            }
-            
-            // Establish baseline when phone is held normally on head
-            if (!hasBaseline)
-            {
-                EstablishBaseline(acceleration);
-                return;
-            }
-            
-            // Calculate the current flip angle relative to baseline based on device orientation
-            var currentAngle = CalculateFlipAngle(acceleration);
-            var baselineAngle = CalculateFlipAngle(baselineAcceleration);
-            var angleDifference = currentAngle - baselineAngle;
-            
-            // Log angle data for debugging
-            logger.LogDebug("Orientation: {Orientation}, Current: {Current:F1}°, Baseline: {Baseline:F1}°, Diff: {Diff:F1}°", 
-                           currentOrientation, currentAngle, baselineAngle, angleDifference);
-            
-            // Check for flip gestures with cooldown
-            var now = DateTime.UtcNow;
-            if ((now - lastFlipTime).TotalMilliseconds < FlipCooldownMs)
-                return;
-                
-            if (Math.Abs(angleDifference) >= FlipThresholdDegrees)
-            {
-                // Determine flip type based on orientation and angle change
-                var flipType = DetermineFlipType(angleDifference);
-                
-                logger.LogInformation("Flip detected: {FlipType}, Angle difference: {AngleDifference:F1}°, Orientation: {Orientation}", 
-                                    flipType, angleDifference, currentOrientation);
-                
-                lastFlipTime = now;
-                AnswerDetected?.Invoke(this, flipType);
-                
-                // Reset baseline after flip to allow for continuous play
-                Task.Delay(800).ContinueWith(_ => hasBaseline = false);
-            }
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Error processing accelerometer reading");
-        }
-    }
-    
-    AnswerType DetermineFlipType(double angleDifference)
-    {
-        // Determine flip type based on device orientation
-        return currentOrientation switch
-        {
-            DisplayOrientation.Portrait => angleDifference > 0 ? AnswerType.Pass : AnswerType.Success,
-            DisplayOrientation.Landscape => angleDifference < 0 ? AnswerType.Pass : AnswerType.Success,
-            _ => angleDifference > 0 ? AnswerType.Pass : AnswerType.Success
-        };
-    }
-    
-    void EstablishBaseline(Vector3 acceleration)
-    {
-        // Only establish baseline when device is relatively stable
-        var magnitude = Math.Sqrt(acceleration.X * acceleration.X + 
-                                 acceleration.Y * acceleration.Y + 
-                                 acceleration.Z * acceleration.Z);
-        
-        // Check if we're close to 1G (device is stable)
-        if (magnitude >= 0.8 && magnitude <= 1.2)
-        {
-            baselineAcceleration = acceleration;
-            hasBaseline = true;
-            logger.LogDebug("Baseline established for {Orientation}: X={X:F2}, Y={Y:F2}, Z={Z:F2}", 
-                           currentOrientation, acceleration.X, acceleration.Y, acceleration.Z);
-        }
-    }
-    
-    double CalculateFlipAngle(Vector3 acceleration)
-    {
-        // Calculate the appropriate flip angle based on device orientation
-        // This determines which axis represents the "flip" motion
-        
-        var magnitude = Math.Sqrt(acceleration.X * acceleration.X + 
-                                 acceleration.Y * acceleration.Y + 
-                                 acceleration.Z * acceleration.Z);
-        
-        if (magnitude < 0.1) return 0; // Avoid division by zero
-        
-        var normalizedX = acceleration.X / magnitude;
-        var normalizedY = acceleration.Y / magnitude;
-        var normalizedZ = acceleration.Z / magnitude;
-        
-        double angle = currentOrientation switch
-        {
-            DisplayOrientation.Portrait => 
-                // In portrait, flip is around X-axis (pitch)
-                Math.Atan2(-normalizedX, Math.Sqrt(normalizedY * normalizedY + normalizedZ * normalizedZ)),
-                
-            DisplayOrientation.Landscape => 
-                // In landscape, flip is around Y-axis (roll)
-                Math.Atan2(-normalizedY, Math.Sqrt(normalizedX * normalizedX + normalizedZ * normalizedZ)),
-                
-            _ => // Default to portrait behavior
-                Math.Atan2(-normalizedX, Math.Sqrt(normalizedY * normalizedY + normalizedZ * normalizedZ))
-        };
-        
-        var angleDegrees = angle * 180.0 / Math.PI;
-        return Math.Max(-90, Math.Min(90, angleDegrees));
+        var a = e.Reading.Acceleration;
+        AnswerType? detected;
+
+        lock (this.sync)
+            detected = this.tilt.Process(a.X, a.Y, a.Z);
+
+        if (detected == null)
+            return;
+
+        logger.LogInformation("Flip detected: {Answer} at {Pitch:F0}°", detected, this.tilt.Pitch);
+        this.AnswerDetected?.Invoke(this, detected.Value);
     }
 }

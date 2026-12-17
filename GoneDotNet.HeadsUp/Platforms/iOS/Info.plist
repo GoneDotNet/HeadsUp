@@ -24,16 +24,16 @@
 	</array>
 	<key>XSAppIconAssets</key>
 	<string>Assets.xcassets/appicon.appiconset</string>	
-	<key>NSSpeechRecognitionUsageDescription</key>  
-	<string>Say something useful here that your users will understand</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Heads Up listens for the answer being guessed out loud so it can score it for you.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Say something useful here that your users will understand</string>
+	<string>Heads Up uses the microphone to hear guesses during a game.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Say something useful here that your users will understand</string>
+	<string>Heads Up can save the video of your game to your photo library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Say something useful here that your users will understand</string>
+	<string>Heads Up can save the video of your game to your photo library.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Say something useful here that your users will understand</string>
+	<string>Heads Up records a video of the players during a game so you can watch it back.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
