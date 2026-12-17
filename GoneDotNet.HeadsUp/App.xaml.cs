@@ -7,6 +7,7 @@ public partial class App : Application
     public App() => this.InitializeComponent();
 
     protected override Window CreateWindow(IActivationState? activationState)
+    {
         var window = new Window(new AppShell());
         window.Stopped += this.OnWindowStopped;
         window.Resumed += this.OnWindowResumed;
