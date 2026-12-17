@@ -9,6 +9,9 @@ public partial class ScoreListViewModel(
 ) : ObservableObject, IPageLifecycleAware
 {
     [ObservableProperty] List<GameResultViewModel> games = [];
+    [ObservableProperty] bool hasGames;
+
+    [RelayCommand] Task Back() => navigator.GoBack();
     
     
     public async void OnAppearing()
@@ -33,6 +36,7 @@ public partial class ScoreListViewModel(
                 x.Answers.Count(y => y.AnswerType == AnswerType.Success)
             ))
             .ToList();
+        this.HasGames = this.Games.Count > 0;
     }
 
     public void OnDisappearing()
@@ -50,6 +54,7 @@ public partial class GameResultViewModel(
 {
     public string Category => category;
     public DateTimeOffset CreatedAt => createdAt;
+    public string When => createdAt.ToLocalTime().ToString("ddd d MMM · h:mm tt");
     public int CorrectAnswers => correctAnswers;
     
     [RelayCommand]

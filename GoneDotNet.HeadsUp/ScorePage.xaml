@@ -5,284 +5,264 @@
              xmlns:media="http://shiny.net/maui/media"
              x:DataType="headsUp:ScoreViewModel"
              x:Class="GoneDotNet.HeadsUp.ScorePage"
-             Shell.NavBarIsVisible="False">
-    
+             Shell.NavBarIsVisible="False"
+             Background="{StaticResource PurpleBlueBackground}">
+
     <Grid>
-        <!-- Background Video -->
+        <!-- the game video plays behind the results; without one the gradient shows -->
         <media:MediaElement Source="{Binding VideoUrl}"
+                            IsVisible="{Binding HasVideo}"
                             AutoPlay="True"
                             ShowTransportBar="False"
                             Volume="1.0"
                             IsLooping="True"
+                            Aspect="AspectFill"
                             HorizontalOptions="Fill"
                             VerticalOptions="Fill" />
-        
-        <!-- Semi-transparent overlay for better readability -->
-        <BoxView BackgroundColor="Black"
-                 Opacity="0.2"
-                 IsVisible="{Binding ControlsVisible}"
-                 HorizontalOptions="Fill"
-                 VerticalOptions="Fill" />
 
-        <!-- Scrollable Content Overlay -->
-        <ScrollView Padding="20"
-                    IsVisible="{Binding ControlsVisible}"
-                    VerticalScrollBarVisibility="Never">
-            <VerticalStackLayout Spacing="20">
+        <!-- tints the video into the palette so the panels stay readable -->
+        <BoxView IsVisible="{Binding ControlsVisible}"
+                 InputTransparent="True">
+            <BoxView.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#998E44AD" Offset="0.0" />
+                    <GradientStop Color="#593498DB" Offset="0.5" />
+                    <GradientStop Color="#B38E44AD" Offset="1.0" />
+                </LinearGradientBrush>
+            </BoxView.Background>
+        </BoxView>
 
-                <!-- Header Section -->
-                <Border BackgroundColor="{StaticResource GamePurple}"
-                        StrokeThickness="0"
-                        Padding="25,20"
-                        Margin="0,40,0,0">
-                    <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="25"/>
-                    </Border.StrokeShape>
-                    <Border.Shadow>
-                        <Shadow Brush="Black" Offset="0,4" Radius="15" Opacity="0.4"/>
-                    </Border.Shadow>
-                    <VerticalStackLayout Spacing="8">
-                        <Label Text="🏆 GAME RESULTS" 
-                               FontSize="28"
-                               FontAttributes="Bold"
-                               TextColor="White"
-                               HorizontalOptions="Center">
-                            <Label.Shadow>
-                                <Shadow Brush="Black" Offset="1,1" Radius="3" Opacity="0.7"/>
-                            </Label.Shadow>
-                        </Label>
-                        
-                        <Label Text="{Binding Category}" 
-                               FontSize="20"
-                               FontAttributes="Bold"
-                               TextColor="{StaticResource GameYellow}"
-                               HorizontalOptions="Center"/>
-                    </VerticalStackLayout>
-                </Border>
-                
-                <!-- Score Summary -->
-                <Border BackgroundColor="{StaticResource White}"
-                        StrokeThickness="0"
-                        Padding="20"
-                        Opacity="0.95">
-                    <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="20"/>
-                    </Border.StrokeShape>
-                    <Border.Shadow>
-                        <Shadow Brush="Black" Offset="0,3" Radius="10" Opacity="0.3"/>
-                    </Border.Shadow>
-                    <Grid ColumnDefinitions="*,*" 
-                          RowDefinitions="Auto,Auto" 
-                          RowSpacing="10"
-                          ColumnSpacing="20">
-                        
-                        <Label Grid.Row="0" Grid.Column="0"
-                               Text="📊 Final Score"
-                               FontSize="16"
-                               FontAttributes="Bold"
-                               TextColor="{StaticResource GamePurple}"
-                               HorizontalOptions="Center"/>
-                        
-                        <Label Grid.Row="1" Grid.Column="0"
-                               Text="{Binding Score}"
-                               FontSize="32"
-                               FontAttributes="Bold"
-                               TextColor="{StaticResource GameOrange}"
-                               HorizontalOptions="Center"/>
-                        
-                        <Label Grid.Row="0" Grid.Column="1"
-                               Text="📅 Date Played"
-                               FontSize="16"
-                               FontAttributes="Bold"
-                               TextColor="{StaticResource GamePurple}"
-                               HorizontalOptions="Center"/>
-                        
-                        <Label Grid.Row="1" Grid.Column="1"
-                               Text="{Binding CreatedAt, StringFormat='{0:MM/dd/yyyy}'}"
-                               FontSize="16"
-                               TextColor="{StaticResource Gray600}"
-                               HorizontalOptions="Center"/>
-                    </Grid>
-                </Border>
-                
-                <!-- Main Menu Button -->
-                <Border BackgroundColor="{StaticResource GamePink}"
-                        StrokeThickness="0"
-                        Padding="20,15"
-                        Margin="0,20,0,0">
-                    <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="20"/>
-                    </Border.StrokeShape>
-                    <Border.Shadow>
-                        <Shadow Brush="Black" Offset="0,3" Radius="10" Opacity="0.4"/>
-                    </Border.Shadow>
+        <Grid RowDefinitions="Auto,*"
+              SafeAreaEdges="Container">
+
+            <!-- top bar -->
+            <Grid Padding="20,8,20,8"
+                  ColumnDefinitions="Auto,*,Auto">
+                <Border Style="{StaticResource GlassPill}"
+                        Padding="16,10"
+                        IsVisible="{Binding ControlsVisible}">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Command="{Binding BackCommand}" />
                     </Border.GestureRecognizers>
-                    <HorizontalStackLayout Spacing="10" 
-                                         HorizontalOptions="Center">
-                        <Label Text="🏠" 
-                               FontSize="24"
-                               VerticalOptions="Center"/>
-                        <Label Text="" 
-                               FontSize="20"
-                               FontAttributes="Bold"
-                               TextColor="White"
-                               VerticalOptions="Center">
+                    <HorizontalStackLayout Spacing="8">
+                        <Path Data="M6,0 L0,6 L6,12"
+                              Stroke="White"
+                              StrokeThickness="2.5"
+                              StrokeLineCap="Round"
+                              StrokeLineJoin="Round"
+                              VerticalOptions="Center" />
+                        <Label Style="{StaticResource ButtonText}"
+                               FontSize="15">
                             <Label.Triggers>
                                 <DataTrigger TargetType="Label"
                                              Binding="{Binding IsFromGame}"
                                              Value="True">
-                                    <Setter Property="Text" Value="GO TO MAIN MENU" />
+                                    <Setter Property="Text" Value="Main menu" />
                                 </DataTrigger>
                                 <DataTrigger TargetType="Label"
                                              Binding="{Binding IsFromGame}"
                                              Value="False">
-                                    <Setter Property="Text" Value="GO BACK TO SCORES" />
+                                    <Setter Property="Text" Value="Scores" />
                                 </DataTrigger>
                             </Label.Triggers>
-                            <Label.Shadow>
-                                <Shadow Brush="Black" Offset="1,1" Radius="2" Opacity="0.6"/>
-                            </Label.Shadow>
                         </Label>
                     </HorizontalStackLayout>
                 </Border>
-                
-                <!-- Answers Header -->
-                <Border BackgroundColor="{StaticResource GameBlue}"
-                        StrokeThickness="0"
-                        Padding="20,15">
-                    <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="15"/>
-                    </Border.StrokeShape>
-                    <Border.Shadow>
-                        <Shadow Brush="Black" Offset="0,2" Radius="8" Opacity="0.3"/>
-                    </Border.Shadow>
-                    <Label Text="📝 ANSWER BREAKDOWN" 
-                           FontSize="20"
-                           FontAttributes="Bold"
-                           TextColor="White"
-                           HorizontalOptions="Center">
-                        <Label.Shadow>
-                            <Shadow Brush="Black" Offset="1,1" Radius="2" Opacity="0.6"/>
-                        </Label.Shadow>
+
+                <Border Grid.Column="2"
+                        Style="{StaticResource GlassPill}"
+                        Padding="16,10"
+                        IsVisible="{Binding HasVideo}">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding ToggleControlsCommand}" />
+                    </Border.GestureRecognizers>
+                    <Label Style="{StaticResource ButtonText}"
+                           FontSize="15">
+                        <Label.Triggers>
+                            <DataTrigger TargetType="Label"
+                                         Binding="{Binding ControlsVisible}"
+                                         Value="True">
+                                <Setter Property="Text" Value="🎥  Watch" />
+                            </DataTrigger>
+                            <DataTrigger TargetType="Label"
+                                         Binding="{Binding ControlsVisible}"
+                                         Value="False">
+                                <Setter Property="Text" Value="📋  Results" />
+                            </DataTrigger>
+                        </Label.Triggers>
                     </Label>
                 </Border>
-                
-                <!-- Answers List -->
-                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Answers}"
-                            Spacing="12">
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="headsUp:AnswerResult">
-                            <Border StrokeThickness="0"
-                                    Padding="20,15"
-                                    Opacity="0.95">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="12"/>
-                                </Border.StrokeShape>
-                                <Border.Shadow>
-                                    <Shadow Brush="Black" Offset="0,2" Radius="6" Opacity="0.2"/>
-                                </Border.Shadow>
-                                <Border.Triggers>
-                                    <DataTrigger TargetType="Border"
-                                                 Binding="{Binding ResultType}"
-                                                 Value="{x:Static headsUp:AnswerResultType.Success}">
-                                        <Setter Property="BackgroundColor" Value="{StaticResource GameGreen}" />
-                                    </DataTrigger>
-                                    <DataTrigger TargetType="Border"
-                                                 Binding="{Binding ResultType}"
-                                                 Value="{x:Static headsUp:AnswerResultType.Pass}">
-                                        <Setter Property="BackgroundColor" Value="{StaticResource GameOrange}" />
-                                    </DataTrigger>
-                                    <DataTrigger TargetType="Border"
-                                                 Binding="{Binding ResultType}"
-                                                 Value="{x:Static headsUp:AnswerResultType.Unanswered}">
-                                        <Setter Property="BackgroundColor" Value="{StaticResource Gray500}" />
-                                    </DataTrigger>
-                                </Border.Triggers>
-                                
-                                <Grid ColumnDefinitions="Auto,*" 
-                                      ColumnSpacing="15">
-                                    
-                                    <!-- Result Icon -->
-                                    <Label Grid.Column="0"
-                                           FontSize="24"
-                                           VerticalOptions="Center">
-                                        <Label.Triggers>
-                                            <DataTrigger TargetType="Label"
-                                                         Binding="{Binding ResultType}"
-                                                         Value="{x:Static headsUp:AnswerResultType.Success}">
-                                                <Setter Property="Text" Value="✅" />
-                                            </DataTrigger>
-                                            <DataTrigger TargetType="Label"
-                                                         Binding="{Binding ResultType}"
-                                                         Value="{x:Static headsUp:AnswerResultType.Pass}">
-                                                <Setter Property="Text" Value="⏭️" />
-                                            </DataTrigger>
-                                            <DataTrigger TargetType="Label"
-                                                         Binding="{Binding ResultType}"
-                                                         Value="{x:Static headsUp:AnswerResultType.Unanswered}">
-                                                <Setter Property="Text" Value="⏰" />
-                                            </DataTrigger>
-                                        </Label.Triggers>
-                                    </Label>
-                                    
-                                    <!-- Answer Text -->
-                                    <Label Grid.Column="1"
-                                           Text="{Binding Text}"
-                                           FontSize="18"
-                                           FontAttributes="Bold"
-                                           TextColor="White"
-                                           VerticalOptions="Center">
-                                        <Label.Shadow>
-                                            <Shadow Brush="Black" Offset="1,1" Radius="2" Opacity="0.5"/>
-                                        </Label.Shadow>
-                                    </Label>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </VerticalStackLayout>
-                
-                <!-- Bottom Spacing -->
-                <BoxView HeightRequest="40" IsVisible="False" />
-            </VerticalStackLayout>
-        </ScrollView>
+            </Grid>
 
-        <!-- Toggle Controls Button (always visible, rendered last for z-order) -->
-        <Border BackgroundColor="{StaticResource GamePurple}"
-                StrokeThickness="0"
-                Padding="10,6"
-                Opacity="0.85"
-                HorizontalOptions="End"
-                VerticalOptions="Start"
-                Margin="0,50,20,0">
-            <Border.StrokeShape>
-                <RoundRectangle CornerRadius="15"/>
-            </Border.StrokeShape>
-            <Border.Shadow>
-                <Shadow Brush="Black" Offset="0,2" Radius="6" Opacity="0.4"/>
-            </Border.Shadow>
-            <Border.GestureRecognizers>
-                <TapGestureRecognizer Command="{Binding ToggleControlsCommand}" />
-            </Border.GestureRecognizers>
-            <Label Text="{Binding ControlsVisible, StringFormat='{0}'}"
-                   FontSize="18"
-                   FontAttributes="Bold"
-                   TextColor="White">
-                <Label.Triggers>
-                    <DataTrigger TargetType="Label"
-                                 Binding="{Binding ControlsVisible}"
-                                 Value="True">
-                        <Setter Property="Text" Value="👁️ Hide" />
-                    </DataTrigger>
-                    <DataTrigger TargetType="Label"
-                                 Binding="{Binding ControlsVisible}"
-                                 Value="False">
-                        <Setter Property="Text" Value="👁️ Show" />
-                    </DataTrigger>
-                </Label.Triggers>
-            </Label>
-        </Border>
+            <ScrollView Grid.Row="1"
+                        IsVisible="{Binding ControlsVisible}"
+                        VerticalScrollBarVisibility="Never">
+                <VerticalStackLayout Padding="20,4,20,28"
+                                     Spacing="16">
+
+                    <!-- result -->
+                    <Border Style="{StaticResource Glass}"
+                            Padding="24">
+                        <VerticalStackLayout Spacing="16">
+                            <VerticalStackLayout Spacing="2"
+                                                 HorizontalOptions="Center">
+                                <Label Text="{Binding CreatedAt, StringFormat='{0:dddd d MMMM}'}"
+                                       Style="{StaticResource Eyebrow}"
+                                       HorizontalOptions="Center" />
+                                <Label Text="{Binding Category}"
+                                       Style="{StaticResource Heading}"
+                                       HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+
+                            <Border Background="{StaticResource ScoreGradient}"
+                                    StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 70"
+                                    WidthRequest="140"
+                                    HeightRequest="140"
+                                    HorizontalOptions="Center">
+                                <Border.Shadow>
+                                    <Shadow Brush="{StaticResource GamePink}" Offset="0,10" Radius="26" Opacity="0.5" />
+                                </Border.Shadow>
+                                <VerticalStackLayout VerticalOptions="Center"
+                                                     Spacing="-8">
+                                    <Label Text="{Binding Score}"
+                                           Style="{StaticResource Display}"
+                                           FontSize="64"
+                                           HorizontalOptions="Center" />
+                                    <Label Text="CORRECT"
+                                           FontSize="12"
+                                           FontAttributes="Bold"
+                                           CharacterSpacing="2"
+                                           TextColor="White"
+                                           HorizontalOptions="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <Grid ColumnDefinitions="*,*,*">
+                                <VerticalStackLayout HorizontalOptions="Center">
+                                    <Label Text="{Binding Score}"
+                                           Style="{StaticResource Heading}"
+                                           TextColor="{StaticResource GameLightGreen}"
+                                           HorizontalOptions="Center" />
+                                    <Label Text="Got it"
+                                           Style="{StaticResource Caption}"
+                                           HorizontalOptions="Center" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1"
+                                                     HorizontalOptions="Center">
+                                    <Label Text="{Binding Passed}"
+                                           Style="{StaticResource Heading}"
+                                           TextColor="{StaticResource GameYellow}"
+                                           HorizontalOptions="Center" />
+                                    <Label Text="Passed"
+                                           Style="{StaticResource Caption}"
+                                           HorizontalOptions="Center" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="2"
+                                                     HorizontalOptions="Center">
+                                    <Label Text="{Binding Missed}"
+                                           Style="{StaticResource Heading}"
+                                           HorizontalOptions="Center" />
+                                    <Label Text="Out of time"
+                                           Style="{StaticResource Caption}"
+                                           HorizontalOptions="Center" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Label Text="ANSWERS"
+                           Style="{StaticResource Eyebrow}"
+                           Margin="6,8,0,0" />
+
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Answers}"
+                                         Spacing="10">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="headsUp:AnswerResult">
+                                <Border Style="{StaticResource GlassRow}"
+                                        Padding="12,10">
+                                    <Grid ColumnDefinitions="Auto,*,Auto"
+                                          ColumnSpacing="14">
+                                        <Border StrokeThickness="0"
+                                                StrokeShape="RoundRectangle 16"
+                                                WidthRequest="32"
+                                                HeightRequest="32">
+                                            <Border.Triggers>
+                                                <DataTrigger TargetType="Border"
+                                                             Binding="{Binding ResultType}"
+                                                             Value="{x:Static headsUp:AnswerResultType.Success}">
+                                                    <Setter Property="BackgroundColor" Value="{StaticResource GameGreen}" />
+                                                </DataTrigger>
+                                                <DataTrigger TargetType="Border"
+                                                             Binding="{Binding ResultType}"
+                                                             Value="{x:Static headsUp:AnswerResultType.Pass}">
+                                                    <Setter Property="BackgroundColor" Value="{StaticResource GameOrange}" />
+                                                </DataTrigger>
+                                                <DataTrigger TargetType="Border"
+                                                             Binding="{Binding ResultType}"
+                                                             Value="{x:Static headsUp:AnswerResultType.Unanswered}">
+                                                    <Setter Property="BackgroundColor" Value="{StaticResource GlassFillStrong}" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
+                                            <Label FontSize="15"
+                                                   FontAttributes="Bold"
+                                                   TextColor="White"
+                                                   HorizontalOptions="Center"
+                                                   VerticalOptions="Center">
+                                                <Label.Triggers>
+                                                    <DataTrigger TargetType="Label"
+                                                                 Binding="{Binding ResultType}"
+                                                                 Value="{x:Static headsUp:AnswerResultType.Success}">
+                                                        <Setter Property="Text" Value="✓" />
+                                                    </DataTrigger>
+                                                    <DataTrigger TargetType="Label"
+                                                                 Binding="{Binding ResultType}"
+                                                                 Value="{x:Static headsUp:AnswerResultType.Pass}">
+                                                        <Setter Property="Text" Value="↷" />
+                                                    </DataTrigger>
+                                                    <DataTrigger TargetType="Label"
+                                                                 Binding="{Binding ResultType}"
+                                                                 Value="{x:Static headsUp:AnswerResultType.Unanswered}">
+                                                        <Setter Property="Text" Value="…" />
+                                                    </DataTrigger>
+                                                </Label.Triggers>
+                                            </Label>
+                                        </Border>
+
+                                        <Label Grid.Column="1"
+                                               Text="{Binding Text}"
+                                               Style="{StaticResource Subheading}"
+                                               FontSize="16"
+                                               VerticalOptions="Center" />
+
+                                        <Label Grid.Column="2"
+                                               Style="{StaticResource Caption}"
+                                               VerticalOptions="Center">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label"
+                                                             Binding="{Binding ResultType}"
+                                                             Value="{x:Static headsUp:AnswerResultType.Success}">
+                                                    <Setter Property="Text" Value="Got it" />
+                                                </DataTrigger>
+                                                <DataTrigger TargetType="Label"
+                                                             Binding="{Binding ResultType}"
+                                                             Value="{x:Static headsUp:AnswerResultType.Pass}">
+                                                    <Setter Property="Text" Value="Passed" />
+                                                </DataTrigger>
+                                                <DataTrigger TargetType="Label"
+                                                             Binding="{Binding ResultType}"
+                                                             Value="{x:Static headsUp:AnswerResultType.Unanswered}">
+                                                    <Setter Property="Text" Value="Time's up" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
     </Grid>
 </ContentPage>

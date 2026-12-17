@@ -11,6 +11,7 @@ public partial class CategoryListViewModel(
     [ObservableProperty] bool isBusy;
     [ObservableProperty] List<CategoryItemViewModel> categories = [];
     [RelayCommand] Task Create() => navigator.NavigateToCategoryCreate();
+    [RelayCommand] Task Back() => navigator.GoBack();
     [RelayCommand]
     async Task Load()
     {

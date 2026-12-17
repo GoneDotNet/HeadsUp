@@ -12,6 +12,7 @@ public partial class CategoryCreateViewModel(
 {
     [ObservableProperty] 
     [NotifyCanExecuteChangedFor(nameof(AddCommand))]
+    [NotifyPropertyChangedFor(nameof(CanCreate))]
     string name = String.Empty;
     
     [ObservableProperty] string description = String.Empty;
@@ -19,12 +20,15 @@ public partial class CategoryCreateViewModel(
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddCommand))]
     [NotifyPropertyChangedFor(nameof(IsNotBusy))]
+    [NotifyPropertyChangedFor(nameof(CanCreate))]
     bool isBusy;
 
     public bool IsNotBusy => !this.IsBusy;
 
     [ObservableProperty] string busyMessage = String.Empty;
 
+
+    [RelayCommand] Task Back() => navigator.GoBack();
 
     [RelayCommand(CanExecute = nameof(CanAdd))]
     async Task Add()
@@ -72,6 +76,8 @@ public partial class CategoryCreateViewModel(
             this.BusyMessage = string.Empty;
         }
     }
+
+    public bool CanCreate => this.CanAdd();
 
     bool CanAdd() => !String.IsNullOrWhiteSpace(this.Name) && !this.IsBusy;
 }

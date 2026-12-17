@@ -12,7 +12,7 @@ public partial class MainViewModel(
 {
     [RelayCommand] Task NavToScoreList() => navigator.NavigateToScoreList();
     [RelayCommand] Task NavToManageCategories() => navigator.NavigateToCategoryList();
-    [ObservableProperty] GameCategoryViewModel[] categories;
+    [ObservableProperty] GameCategoryViewModel[] categories = [];
     [ObservableProperty] string themeSongIcon = GetThemeSongIcon();
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNotSeeding))]
@@ -95,12 +95,13 @@ public partial class MainViewModel(
     {
         var cats = await repository.GetAll();
         this.Categories = cats
-            .Select(x => new GameCategoryViewModel(
+            .Select((x, i) => new GameCategoryViewModel(
                 navigator, 
                 dialogs, 
                 x.Name, 
                 x.Description,
-                x.Answers.Count > 0
+                x.Answers.Count,
+                i
             ))
             .ToArray();
     }
@@ -115,11 +116,45 @@ public partial class GameCategoryViewModel(
     IDialogs dialogs,
     string name, 
     string description,
-    bool hasAnswers
+    int answerCount,
+    int index
 ) : ObservableObject
 {
+    // tile gradients - pairs from the game palette (Colors.xaml), cycled down the grid
+    static readonly (string Start, string End)[] Palette =
+    [
+        ("#FF6B35", "#FF1B8D"), // orange -> pink
+        ("#3498DB", "#8E44AD"), // blue -> purple
+        ("#16A085", "#3498DB"), // teal -> blue
+        ("#FF1B8D", "#8E44AD"), // pink -> purple
+        ("#F1C40F", "#FF6B35"), // yellow -> orange
+        ("#27AE60", "#16A085"), // green -> teal
+        ("#E74C3C", "#FF1B8D"), // red -> pink
+        ("#5DADE2", "#BB8FCE")  // light blue -> light purple
+    ];
+
+    // first keyword found in the name decides the tile's emoji
+    static readonly (string Keyword, string Emoji)[] Emojis =
+    [
+        ("disney", "👑"), ("princess", "👑"), ("movie", "🎬"), ("film", "🎬"), ("music", "🎵"),
+        ("song", "🎵"), ("band", "🎸"), ("rock", "🎸"), ("artist", "🎤"), ("singer", "🎤"),
+        ("baseball", "⚾"), ("hockey", "🏒"), ("football", "🏈"), ("soccer", "⚽"), ("basketball", "🏀"),
+        ("sport", "🏆"), ("team", "🏆"), ("cartoon", "🐭"), ("comic", "🦸"), ("hero", "🦸"),
+        ("tv", "📺"), ("show", "📺"), ("actor", "⭐"), ("actress", "⭐"), ("celebrit", "⭐"),
+        ("animal", "🐾"), ("food", "🍕"), ("country", "🌍"), ("place", "🌍"), ("game", "🎮"),
+        ("book", "📚"), ("car", "🚗")
+    ];
+
     public string Name => name;
     public string Description => description;
+    public string CardCount => answerCount == 1 ? "1 card" : $"{answerCount} cards";
+    public bool HasCards => answerCount > 0;
+    public Color StartColor { get; } = Color.FromArgb(Palette[index % Palette.Length].Start);
+    public Color EndColor { get; } = Color.FromArgb(Palette[index % Palette.Length].End);
+    public string Emoji { get; } = Emojis
+        .Where(x => name.Contains(x.Keyword, StringComparison.OrdinalIgnoreCase))
+        .Select(x => x.Emoji)
+        .FirstOrDefault("🎯");
 
     [RelayCommand]
     async Task NavToGame()

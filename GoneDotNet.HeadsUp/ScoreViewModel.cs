@@ -13,6 +13,9 @@ public partial class ScoreViewModel(
     [ObservableProperty] string? category;
     [ObservableProperty] DateTimeOffset createdAt;
     [ObservableProperty] int score;
+    [ObservableProperty] int passed;
+    [ObservableProperty] int missed;
+    [ObservableProperty] bool hasVideo;
     [ObservableProperty] List<AnswerResult> answers = [];
     
     [ObservableProperty] bool controlsVisible = true;
@@ -48,11 +51,14 @@ public partial class ScoreViewModel(
         this.Category = game.Category;
         this.CreatedAt = game.CreatedAt;
         this.Score = game.Answers.Count(y => y.AnswerType == AnswerType.Success);
+        this.Passed = game.Answers.Count(y => y.AnswerType == AnswerType.Pass);
+        this.Missed = game.Answers.Count(y => y.AnswerType == null);
 
         // there is no video when the camera was refused or recording failed - pointing the player at a
         // missing file only gets an error from it
         var video = Path.Combine(fileSystem.AppDataDirectory, game.GameId + ".mp4");
-        this.VideoUrl = File.Exists(video) ? video : null;
+        this.HasVideo = File.Exists(video);
+        this.VideoUrl = this.HasVideo ? video : null;
         
         this.Answers = game.Answers
             .Select(x => new AnswerResult(

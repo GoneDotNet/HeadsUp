@@ -4,14 +4,9 @@
              xmlns:headsUp="clr-namespace:GoneDotNet.HeadsUp"
              x:DataType="headsUp:ReadyViewModel"
              x:Class="GoneDotNet.HeadsUp.ReadyPage"
-             Shell.NavBarIsVisible="False">
-
-    <ContentPage.Background>
-        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="{StaticResource GamePurple}" Offset="0.0" />
-            <GradientStop Color="{StaticResource GameBlue}" Offset="1.0" />
-        </LinearGradientBrush>
-    </ContentPage.Background>
+             Shell.NavBarIsVisible="False"
+             Background="{StaticResource PurpleBlueBackground}"
+             SafeAreaEdges="Container">
 
     <!-- landscape, like the game: details on the left, the countdown big on the right -->
     <Grid Padding="32,16"
@@ -20,51 +15,43 @@
 
         <VerticalStackLayout Grid.Column="0"
                              VerticalOptions="Center"
-                             Spacing="12">
-            <Label Text="🎮 GET READY!"
-                   FontSize="32"
-                   FontAttributes="Bold"
-                   TextColor="White" />
+                             Spacing="14">
+            <Label Text="GET READY"
+                   Style="{StaticResource Eyebrow}" />
+            <Label Text="{Binding Category}"
+                   Style="{StaticResource Display}"
+                   FontSize="34"
+                   MaxLines="2"
+                   LineBreakMode="TailTruncation" />
 
-            <Border BackgroundColor="{StaticResource White}"
-                    StrokeThickness="0"
-                    Padding="20,12">
-                <Border.StrokeShape>
-                    <RoundRectangle CornerRadius="20"/>
-                </Border.StrokeShape>
-                <VerticalStackLayout>
-                    <Label Text="Category"
-                           FontSize="14"
-                           TextColor="{StaticResource GamePurple}" />
-                    <Label Text="{Binding Category}"
-                           FontSize="26"
-                           FontAttributes="Bold"
-                           TextColor="{StaticResource GamePurple}"
-                           LineBreakMode="TailTruncation" />
-                </VerticalStackLayout>
+            <Border Style="{StaticResource Glass}"
+                    Padding="18,14">
+                <Grid ColumnDefinitions="Auto,*"
+                      ColumnSpacing="14">
+                    <Label Text="📱"
+                           FontSize="28"
+                           VerticalOptions="Center" />
+                    <Label Grid.Column="1"
+                           Text="Phone on your forehead, screen facing your friends. Tip it down when you get it, up to pass."
+                           Style="{StaticResource Body}"
+                           VerticalOptions="Center" />
+                </Grid>
             </Border>
-
-            <Label Text="💡 Hold the phone on your forehead, screen facing your friends. Tip it down when you get it right, up to pass."
-                   FontSize="16"
-                   TextColor="White" />
         </VerticalStackLayout>
 
         <Border Grid.Column="1"
                 VerticalOptions="Center"
-                BackgroundColor="{StaticResource GameYellow}"
+                Background="{StaticResource ScoreGradient}"
                 StrokeThickness="0"
-                WidthRequest="180"
-                HeightRequest="180">
-            <Border.StrokeShape>
-                <RoundRectangle CornerRadius="90"/>
-            </Border.StrokeShape>
+                StrokeShape="RoundRectangle 95"
+                WidthRequest="190"
+                HeightRequest="190">
             <Border.Shadow>
-                <Shadow Brush="Black" Offset="0,5" Radius="15" Opacity="0.4"/>
+                <Shadow Brush="{StaticResource GamePink}" Offset="0,10" Radius="30" Opacity="0.5"/>
             </Border.Shadow>
             <Label Text="{Binding Countdown}"
-                   FontSize="96"
-                   FontAttributes="Bold"
-                   TextColor="{StaticResource GamePurple}"
+                   Style="{StaticResource Display}"
+                   FontSize="104"
                    HorizontalOptions="Center"
                    VerticalOptions="Center" />
         </Border>

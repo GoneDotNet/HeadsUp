@@ -4,201 +4,133 @@
              xmlns:headsUp="clr-namespace:GoneDotNet.HeadsUp"
              x:DataType="headsUp:CategoryListViewModel"
              x:Class="GoneDotNet.HeadsUp.CategoryListPage"
-             Title="🎯 Manage Categories"
-             NavigationPage.BackButtonTitle="Back">
-    
-    <ContentPage.Background>
-        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="{StaticResource GamePurple}" Offset="0.0" />
-            <GradientStop Color="{StaticResource GameBlue}" Offset="1.0" />
-        </LinearGradientBrush>
-    </ContentPage.Background>
-    
-    <ContentPage.ToolbarItems>
-        <ToolbarItem Text="➕ Add" 
-                     Command="{Binding CreateCommand}" />    
-    </ContentPage.ToolbarItems>
-    
-    <Grid RowDefinitions="Auto, *" Margin="20">
-        
-        <!-- Header Section -->
-        <Border Grid.Row="0" 
-                BackgroundColor="{StaticResource White}"
-                StrokeThickness="0"
-                Padding="25,20"
-                Margin="0,10,0,20">
-            <Border.StrokeShape>
-                <RoundRectangle CornerRadius="25"/>
-            </Border.StrokeShape>
-            <Border.Shadow>
-                <Shadow Brush="Black" Offset="0,3" Radius="10" Opacity="0.3"/>
-            </Border.Shadow>
-            <VerticalStackLayout Spacing="8">
-                <Label Text="🎮 CATEGORY MANAGER" 
-                       FontAttributes="Bold"
-                       FontSize="28"
-                       TextColor="{StaticResource GamePurple}"
-                       HorizontalOptions="Center">
-                    <Label.Shadow>
-                        <Shadow Brush="{StaticResource GameLightPurple}" Offset="1,1" Radius="2" Opacity="0.3"/>
-                    </Label.Shadow>
-                </Label>
-                
-                <Label Text="Create and manage your game categories!" 
-                       FontSize="16"
-                       TextColor="{StaticResource GameBlue}"
-                       HorizontalOptions="Center"
-                       FontAttributes="Italic"/>
+             Shell.NavBarIsVisible="False"
+             Background="{StaticResource PurpleBlueBackground}"
+             SafeAreaEdges="Container">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <Ellipse Grid.RowSpan="2"
+                 Fill="#14FFFFFF"
+                 WidthRequest="320"
+                 HeightRequest="320"
+                 HorizontalOptions="End"
+                 VerticalOptions="Start"
+                 Margin="0,-130,-140,0"
+                 InputTransparent="True" />
+
+        <!-- header -->
+        <Grid Padding="20,8,20,12"
+              ColumnDefinitions="Auto,*,Auto"
+              ColumnSpacing="14">
+            <Border Style="{StaticResource GlassCircle}"
+                    VerticalOptions="Center">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding BackCommand}" />
+                </Border.GestureRecognizers>
+                <Path Data="M7,0 L0,7 L7,14"
+                      Stroke="White"
+                      StrokeThickness="2.5"
+                      StrokeLineCap="Round"
+                      StrokeLineJoin="Round"
+                      HorizontalOptions="Center"
+                      VerticalOptions="Center"
+                      Margin="-2,0,0,0" />
+            </Border>
+            <VerticalStackLayout Grid.Column="1"
+                                 VerticalOptions="Center">
+                <Label Text="MANAGE"
+                       Style="{StaticResource Eyebrow}" />
+                <Label Text="Categories"
+                       Style="{StaticResource Heading}"
+                       FontSize="30" />
             </VerticalStackLayout>
-        </Border>
-        
-        <!-- Content Section -->
-        <RefreshView Grid.Row="1" 
-                     IsRefreshing="{Binding IsBusy}" 
-                     Command="{Binding LoadCommand}">
-            <CollectionView ItemsSource="{Binding Categories}">
-                <CollectionView.EmptyView>
-                    <VerticalStackLayout Spacing="20" 
-                                       VerticalOptions="Center"
-                                       Margin="40">
-                        <Border BackgroundColor="{StaticResource GameOrange}"
-                                StrokeThickness="0"
-                                Padding="30,25"
-                                HorizontalOptions="Center">
-                            <Border.StrokeShape>
-                                <RoundRectangle CornerRadius="20"/>
-                            </Border.StrokeShape>
-                            <Border.Shadow>
-                                <Shadow Brush="Black" Offset="0,3" Radius="10" Opacity="0.3"/>
-                            </Border.Shadow>
-                            <VerticalStackLayout Spacing="15">
-                                <Label Text="🎲" 
-                                       FontSize="48"
-                                       HorizontalOptions="Center"/>
-                                <Label Text="No Categories Yet!" 
-                                       FontSize="22"
-                                       FontAttributes="Bold"
-                                       TextColor="White"
-                                       HorizontalOptions="Center">
-                                    <Label.Shadow>
-                                        <Shadow Brush="Black" Offset="1,1" Radius="2" Opacity="0.5"/>
-                                    </Label.Shadow>
-                                </Label>
-                                <Label Text="Create your first category to get started" 
-                                       FontSize="14"
-                                       TextColor="White"
-                                       HorizontalOptions="Center"
-                                       Opacity="0.9"/>
-                            </VerticalStackLayout>
-                        </Border>
-                        
-                        <Border BackgroundColor="{StaticResource GameGreen}"
-                                StrokeThickness="0"
-                                Padding="20,15">
-                            <Border.StrokeShape>
-                                <RoundRectangle CornerRadius="25"/>
-                            </Border.StrokeShape>
-                            <Border.Shadow>
-                                <Shadow Brush="Black" Offset="0,3" Radius="8" Opacity="0.2"/>
-                            </Border.Shadow>
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Command="{Binding CreateCommand}" />
-                            </Border.GestureRecognizers>
-                            <HorizontalStackLayout Spacing="10" 
-                                                 HorizontalOptions="Center">
-                                <Label Text="➕" 
-                                       FontSize="20"
-                                       TextColor="White"
-                                       VerticalOptions="Center"/>
-                                <Label Text="CREATE FIRST CATEGORY" 
-                                       FontSize="16"
-                                       FontAttributes="Bold"
-                                       TextColor="White"
-                                       VerticalOptions="Center">
-                                    <Label.Shadow>
-                                        <Shadow Brush="Black" Offset="1,1" Radius="2" Opacity="0.4"/>
-                                    </Label.Shadow>
-                                </Label>
-                            </HorizontalStackLayout>
-                        </Border>
-                    </VerticalStackLayout>
-                </CollectionView.EmptyView>
-                
+            <Border Grid.Column="2"
+                    Style="{StaticResource GlassCircle}"
+                    Background="{StaticResource PrimaryGradient}"
+                    StrokeThickness="0"
+                    VerticalOptions="Center">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding CreateCommand}" />
+                </Border.GestureRecognizers>
+                <Path Data="M7,0 L7,14 M0,7 L14,7"
+                      Stroke="White"
+                      StrokeThickness="2.5"
+                      StrokeLineCap="Round"
+                      HorizontalOptions="Center"
+                      VerticalOptions="Center" />
+            </Border>
+        </Grid>
+
+        <RefreshView Grid.Row="1"
+                     IsRefreshing="{Binding IsBusy}"
+                     Command="{Binding LoadCommand}"
+                     RefreshColor="White">
+            <CollectionView ItemsSource="{Binding Categories}"
+                            SelectionMode="None"
+                            Margin="20,0">
                 <CollectionView.ItemsLayout>
-                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="15"/>
+                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="12" />
                 </CollectionView.ItemsLayout>
-                
+
+                <CollectionView.Footer>
+                    <BoxView HeightRequest="20" Color="Transparent" />
+                </CollectionView.Footer>
+
+                <CollectionView.EmptyView>
+                    <Border Style="{StaticResource Glass}"
+                            Margin="0,24"
+                            Padding="28">
+                        <VerticalStackLayout Spacing="12">
+                            <Label Text="🎲"
+                                   FontSize="52"
+                                   HorizontalOptions="Center" />
+                            <Label Text="No categories yet"
+                                   Style="{StaticResource Heading}"
+                                   HorizontalOptions="Center" />
+                            <Label Text="Name a category and AI will come up with the cards for it."
+                                   Style="{StaticResource Body}"
+                                   HorizontalTextAlignment="Center" />
+                            <Border Style="{StaticResource PrimaryPill}"
+                                    HorizontalOptions="Center"
+                                    Margin="0,8,0,0">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding CreateCommand}" />
+                                </Border.GestureRecognizers>
+                                <Label Text="Create a category"
+                                       Style="{StaticResource ButtonText}" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Border>
+                </CollectionView.EmptyView>
+
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="headsUp:CategoryItemViewModel">
-                        <Border BackgroundColor="{StaticResource White}"
-                                StrokeThickness="0"
-                                Padding="0"
-                                HeightRequest="110">
-                            <Border.StrokeShape>
-                                <RoundRectangle CornerRadius="20"/>
-                            </Border.StrokeShape>
-                            <Border.Shadow>
-                                <Shadow Brush="Black" Offset="0,3" Radius="8" Opacity="0.15"/>
-                            </Border.Shadow>
-                            
-                            <Grid ColumnDefinitions="8, *, Auto">
-                                <!-- Colorful left accent -->
-                                <Border Grid.Column="0" 
-                                        StrokeThickness="0">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="20,0,0,20"/>
-                                    </Border.StrokeShape>
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="{StaticResource GamePink}" Offset="0.0" />
-                                            <GradientStop Color="{StaticResource GameOrange}" Offset="0.5" />
-                                            <GradientStop Color="{StaticResource GameYellow}" Offset="1.0" />
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                </Border>
-                                
-                                <!-- Content Area -->
-                                <VerticalStackLayout Grid.Column="1" 
-                                                   Spacing="8" 
-                                                   VerticalOptions="Center"
-                                                   Padding="20">
-                                    <Label Text="{Binding Name}" 
-                                           FontSize="20" 
-                                           FontAttributes="Bold"
-                                           TextColor="{StaticResource GamePurple}">
-                                        <Label.Shadow>
-                                            <Shadow Brush="{StaticResource GameLightPurple}" Offset="1,1" Radius="1" Opacity="0.2"/>
-                                        </Label.Shadow>
-                                    </Label>
-                                    
-                                    <Label Text="{Binding Description}" 
-                                           FontSize="14"
-                                           TextColor="{StaticResource Gray600}"
-                                           LineBreakMode="WordWrap"
-                                           MaxLines="2"/>
+                        <Border Style="{StaticResource GlassRow}">
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="14">
+                                <VerticalStackLayout VerticalOptions="Center"
+                                                     Spacing="2">
+                                    <Label Text="{Binding Name}"
+                                           Style="{StaticResource Subheading}" />
+                                    <Label Text="{Binding Description}"
+                                           Style="{StaticResource Caption}"
+                                           MaxLines="2"
+                                           LineBreakMode="TailTruncation" />
                                 </VerticalStackLayout>
-                                
-                                <!-- Delete Button -->
-                                <Border Grid.Column="2" 
-                                        BackgroundColor="{StaticResource GameRed}"
-                                        StrokeThickness="0"
-                                        Padding="15,12"
-                                        VerticalOptions="Center"
-                                        Margin="10">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="15"/>
-                                    </Border.StrokeShape>
-                                    <Border.Shadow>
-                                        <Shadow Brush="Black" Offset="0,2" Radius="4" Opacity="0.2"/>
-                                    </Border.Shadow>
+                                <Border Grid.Column="1"
+                                        Style="{StaticResource GlassCircle}"
+                                        WidthRequest="40"
+                                        HeightRequest="40"
+                                        StrokeShape="RoundRectangle 20"
+                                        VerticalOptions="Center">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding DeleteCommand}" />
                                     </Border.GestureRecognizers>
-                                    <Label Text="🗑️" 
-                                           FontSize="18"
-                                           TextColor="White"
+                                    <Label Text="🗑"
+                                           FontSize="16"
                                            HorizontalOptions="Center"
-                                           VerticalOptions="Center"/>
+                                           VerticalOptions="Center" />
                                 </Border>
                             </Grid>
                         </Border>
