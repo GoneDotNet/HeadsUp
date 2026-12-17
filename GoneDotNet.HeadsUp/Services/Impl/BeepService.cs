@@ -1,4 +1,4 @@
-using Shiny.Audio;
+﻿using Shiny.Audio;
 using System.Reflection;
 
 namespace GoneDotNet.HeadsUp.Services.Impl;
@@ -64,6 +64,16 @@ public class BeepService : IBeepService, IAsyncDisposable
         // Shiny.Audio has no per-player attenuation - IAudioPlayer.Volume is the device output volume
         // (Android) and throws on Apple, so ducking the theme song is not available here
         => this.logger.LogDebug("SetThemeVolume({Volume}) ignored - per-player volume is not supported", volume);
+
+
+    public bool IsThemeSongPlaying
+    {
+        get
+        {
+            lock (this.themeLock)
+                return this.themeCts != null;
+        }
+    }
 
 
     public void PlayThemeSong()

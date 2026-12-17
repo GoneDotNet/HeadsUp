@@ -21,7 +21,7 @@
 
         <!-- header -->
         <Grid Padding="20,8,20,12"
-              ColumnDefinitions="Auto,*"
+              ColumnDefinitions="Auto,*,Auto"
               ColumnSpacing="14">
             <Border Style="{StaticResource GlassCircle}"
                     VerticalOptions="Center">
@@ -45,6 +45,26 @@
                        Style="{StaticResource Heading}"
                        FontSize="30" />
             </VerticalStackLayout>
+
+            <!-- game videos pile up (hundreds of MB each) - only offered while there are some -->
+            <Border Grid.Column="2"
+                    Style="{StaticResource GlassPill}"
+                    Padding="14,8"
+                    VerticalOptions="Center"
+                    IsVisible="{Binding HasVideos}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding ClearVideosCommand}" />
+                </Border.GestureRecognizers>
+                <VerticalStackLayout Spacing="0">
+                    <Label Text="🗑  Clear videos"
+                           Style="{StaticResource ButtonText}"
+                           FontSize="14" />
+                    <Label Text="{Binding VideoSize}"
+                           Style="{StaticResource Caption}"
+                           FontSize="11"
+                           HorizontalOptions="Center" />
+                </VerticalStackLayout>
+            </Border>
         </Grid>
 
         <CollectionView Grid.Row="1"

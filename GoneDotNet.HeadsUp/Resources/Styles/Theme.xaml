@@ -104,6 +104,25 @@
         <Setter Property="Padding" Value="16,14" />
     </Style>
 
+    <!-- over moving video glass is unreadable - a near-solid deep purple panel keeps the palette and the contrast -->
+    <Color x:Key="PanelFill">#D92A1B47</Color>
+
+    <Style x:Key="Panel" TargetType="Border" BasedOn="{StaticResource Glass}">
+        <Setter Property="BackgroundColor" Value="{StaticResource PanelFill}" />
+        <Setter Property="Shadow">
+            <Shadow Brush="Black" Offset="0,8" Radius="20" Opacity="0.35" />
+        </Setter>
+    </Style>
+
+    <Style x:Key="PanelRow" TargetType="Border" BasedOn="{StaticResource Panel}">
+        <Setter Property="StrokeShape" Value="RoundRectangle 20" />
+        <Setter Property="Padding" Value="16,14" />
+    </Style>
+
+    <Style x:Key="PanelPill" TargetType="Border" BasedOn="{StaticResource GlassPill}">
+        <Setter Property="BackgroundColor" Value="{StaticResource PanelFill}" />
+    </Style>
+
     <!-- round glass button for back, add, delete, music -->
     <Style x:Key="GlassCircle" TargetType="Border">
         <Setter Property="BackgroundColor" Value="{StaticResource GlassFillStrong}" />

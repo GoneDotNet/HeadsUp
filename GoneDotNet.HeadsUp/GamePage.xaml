@@ -5,15 +5,9 @@
              NavigationPage.HasNavigationBar="False"
              x:Class="GoneDotNet.HeadsUp.GamePage"
              x:DataType="headsUp:GameViewModel"
-             Shell.NavBarIsVisible="False">
-
+             Shell.NavBarIsVisible="False"
+             Background="{Binding StateBrush}">
     <!-- the state colour (blue answering, green correct, orange pass) fading into purple -->
-    <ContentPage.Background>
-        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="{Binding StateColor}" Offset="0.0" />
-            <GradientStop Color="{StaticResource GamePurple}" Offset="1.0" />
-        </LinearGradientBrush>
-    </ContentPage.Background>
 
     <!-- played in landscape on the forehead: the word has to be read from across the room, so it owns
          the screen and the whole background flashes green (correct) or orange (pass) -->

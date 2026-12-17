@@ -18,7 +18,16 @@ public partial class GameViewModel(
     // the big text - the answer while it is being guessed, the result while the phone is flipped
     [ObservableProperty] string displayText = "";
     [ObservableProperty] int countdown = GameEngine.GameLengthSeconds;
-    [ObservableProperty] Color stateColor = Colors.Blue;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StateBrush))]
+    Color stateColor = Colors.Blue;
+
+    // a complete brush per state - a gradient with a bound stop can be drawn without its colour and crash MAUI
+    public Brush StateBrush => new LinearGradientBrush(
+        [new GradientStop(this.StateColor, 0f), new GradientStop(Color.FromArgb("#8E44AD"), 1f)],
+        new Point(0, 0),
+        new Point(1, 1)
+    );
     
     bool active;
 

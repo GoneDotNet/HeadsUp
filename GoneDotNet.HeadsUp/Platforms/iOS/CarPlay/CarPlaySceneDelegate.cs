@@ -1,4 +1,4 @@
-using CarPlay;
+﻿using CarPlay;
 using Foundation;
 
 namespace GoneDotNet.HeadsUp;
@@ -21,6 +21,7 @@ public class CarPlaySceneDelegate : CPTemplateApplicationSceneDelegate
     public override void DidConnect(CPTemplateApplicationScene templateApplicationScene, CPInterfaceController interfaceController)
     {
         this.interfaceController = interfaceController;
+        CarConnection.IsConnected = true;
         interfaceController.Delegate = new InterfaceDelegate(this);
         ShowMainScreen();
     }
@@ -28,6 +29,7 @@ public class CarPlaySceneDelegate : CPTemplateApplicationSceneDelegate
     public override void DidDisconnect(CPTemplateApplicationScene templateApplicationScene, CPInterfaceController interfaceController)
     {
         this.interfaceController = null;
+        CarConnection.IsConnected = false;
         this.EndCurrentGame();
     }
 

@@ -109,14 +109,9 @@
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="local:GameCategoryViewModel">
                     <Border Style="{StaticResource Tile}"
+                            Background="{Binding TileBrush}"
                             HeightRequest="176"
                             Margin="0,0,0,2">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="{Binding StartColor}" Offset="0.0" />
-                                <GradientStop Color="{Binding EndColor}" Offset="1.0" />
-                            </LinearGradientBrush>
-                        </Border.Background>
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Command="{Binding NavToGameCommand}" />
                         </Border.GestureRecognizers>

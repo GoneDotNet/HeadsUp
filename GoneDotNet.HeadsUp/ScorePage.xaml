@@ -6,28 +6,48 @@
              x:DataType="headsUp:ScoreViewModel"
              x:Class="GoneDotNet.HeadsUp.ScorePage"
              Shell.NavBarIsVisible="False"
-             Background="{StaticResource PurpleBlueBackground}">
+             Background="{StaticResource PurpleBlueBackground}"
+             SafeAreaEdges="None">
 
-    <Grid>
+    <!-- the video runs edge to edge; only the inner content grid keeps clear of the notch and home bar -->
+    <Grid SafeAreaEdges="None">
         <!-- the game video plays behind the results; without one the gradient shows -->
-        <media:MediaElement Source="{Binding VideoUrl}"
-                            IsVisible="{Binding HasVideo}"
+        <!-- the player stays in the layout from the start - hiding it until the video is known left it blank -->
+        <media:MediaElement x:Name="Video"
+                            Source="{Binding VideoSource}"
                             AutoPlay="True"
                             ShowTransportBar="False"
                             Volume="1.0"
                             IsLooping="True"
                             Aspect="AspectFill"
+                            SafeAreaEdges="None"
                             HorizontalOptions="Fill"
                             VerticalOptions="Fill" />
 
-        <!-- tints the video into the palette so the panels stay readable -->
-        <BoxView IsVisible="{Binding ControlsVisible}"
+        <!-- no recording for this game: cover the empty player with the gradient -->
+        <BoxView Background="{StaticResource PurpleBlueBackground}"
+                 Color="Transparent"
+                 InputTransparent="True">
+            <BoxView.Triggers>
+                <DataTrigger TargetType="BoxView"
+                             Binding="{Binding HasVideo}"
+                             Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+            </BoxView.Triggers>
+        </BoxView>
+
+        <!-- darkens only the top and bottom edges, behind the buttons - the video stays clear in between -->
+        <!-- Color must be cleared: the implicit BoxView style fills it solid, which hid the video entirely -->
+        <BoxView IsVisible="{Binding HasVideo}"
+                 Color="Transparent"
                  InputTransparent="True">
             <BoxView.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                    <GradientStop Color="#998E44AD" Offset="0.0" />
-                    <GradientStop Color="#593498DB" Offset="0.5" />
-                    <GradientStop Color="#B38E44AD" Offset="1.0" />
+                    <GradientStop Color="#99000000" Offset="0.0" />
+                    <GradientStop Color="#00000000" Offset="0.22" />
+                    <GradientStop Color="#00000000" Offset="0.7" />
+                    <GradientStop Color="#99000000" Offset="1.0" />
                 </LinearGradientBrush>
             </BoxView.Background>
         </BoxView>
@@ -38,7 +58,7 @@
             <!-- top bar -->
             <Grid Padding="20,8,20,8"
                   ColumnDefinitions="Auto,*,Auto">
-                <Border Style="{StaticResource GlassPill}"
+                <Border Style="{StaticResource PanelPill}"
                         Padding="16,10"
                         IsVisible="{Binding ControlsVisible}">
                     <Border.GestureRecognizers>
@@ -70,7 +90,7 @@
                 </Border>
 
                 <Border Grid.Column="2"
-                        Style="{StaticResource GlassPill}"
+                        Style="{StaticResource PanelPill}"
                         Padding="16,10"
                         IsVisible="{Binding HasVideo}">
                     <Border.GestureRecognizers>
@@ -101,7 +121,7 @@
                                      Spacing="16">
 
                     <!-- result -->
-                    <Border Style="{StaticResource Glass}"
+                    <Border Style="{StaticResource Panel}"
                             Padding="24">
                         <VerticalStackLayout Spacing="16">
                             <VerticalStackLayout Spacing="2"
@@ -171,15 +191,20 @@
                         </VerticalStackLayout>
                     </Border>
 
-                    <Label Text="ANSWERS"
-                           Style="{StaticResource Eyebrow}"
-                           Margin="6,8,0,0" />
+                    <Border Style="{StaticResource PanelPill}"
+                            Padding="14,6"
+                            HorizontalOptions="Start"
+                            Margin="0,8,0,0">
+                        <Label Text="ANSWERS"
+                               Style="{StaticResource Eyebrow}"
+                               TextColor="{StaticResource TextOnGradientSoft}" />
+                    </Border>
 
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Answers}"
                                          Spacing="10">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="headsUp:AnswerResult">
-                                <Border Style="{StaticResource GlassRow}"
+                                <Border Style="{StaticResource PanelRow}"
                                         Padding="12,10">
                                     <Grid ColumnDefinitions="Auto,*,Auto"
                                           ColumnSpacing="14">

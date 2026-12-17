@@ -1,4 +1,4 @@
-namespace GoneDotNet.HeadsUp.Services;
+﻿namespace GoneDotNet.HeadsUp.Services;
 
 public interface IBeepService
 {
@@ -9,6 +9,8 @@ public interface IBeepService
     void Success();
     void Pass();
     
+    bool IsThemeSongPlaying { get; }
+
     void SetThemeVolume(float volume);
     void PlayThemeSong();
     void StopThemeSong();

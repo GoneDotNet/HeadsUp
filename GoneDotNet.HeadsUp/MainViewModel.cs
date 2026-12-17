@@ -151,6 +151,14 @@ public partial class GameCategoryViewModel(
     public bool HasCards => answerCount > 0;
     public Color StartColor { get; } = Color.FromArgb(Palette[index % Palette.Length].Start);
     public Color EndColor { get; } = Color.FromArgb(Palette[index % Palette.Length].End);
+
+    // built here, complete, rather than from bound GradientStops: a tile redrawn while its stops are mid-rebind
+    // (coming back to this page reloads the list) hands MAUI a gradient without colours, and it crashes drawing it
+    public Brush TileBrush => new LinearGradientBrush(
+        [new GradientStop(this.StartColor, 0f), new GradientStop(this.EndColor, 1f)],
+        new Point(0, 0),
+        new Point(1, 1)
+    );
     public string Emoji { get; } = Emojis
         .Where(x => name.Contains(x.Keyword, StringComparison.OrdinalIgnoreCase))
         .Select(x => x.Emoji)

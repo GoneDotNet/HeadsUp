@@ -1,3 +1,5 @@
+using Shiny.Maui.Controls.Media;
+
 namespace GoneDotNet.HeadsUp;
 
 [ShellMap<ScorePage>]
@@ -9,7 +11,8 @@ public partial class ScoreViewModel(
     ILogger<ScoreViewModel> logger
 ) : ObservableObject, IPageLifecycleAware
 {
-    [ObservableProperty] string? videoUrl;
+    // the 3.x player takes a MediaSource - a bound path string is not converted the way a XAML literal is
+    [ObservableProperty] MediaSource? videoSource;
     [ObservableProperty] string? category;
     [ObservableProperty] DateTimeOffset createdAt;
     [ObservableProperty] int score;
@@ -58,7 +61,7 @@ public partial class ScoreViewModel(
         // missing file only gets an error from it
         var video = Path.Combine(fileSystem.AppDataDirectory, game.GameId + ".mp4");
         this.HasVideo = File.Exists(video);
-        this.VideoUrl = this.HasVideo ? video : null;
+        this.VideoSource = this.HasVideo ? MediaSource.FromFile(video) : null;
         
         this.Answers = game.Answers
             .Select(x => new AnswerResult(
